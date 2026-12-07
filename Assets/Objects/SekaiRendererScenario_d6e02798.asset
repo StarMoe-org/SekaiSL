@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11359
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99f3758c8a7e898d9aa6e856b335509c, type: 3}
+  m_Name: "SekaiRendererScenario"
+  m_EditorClassIdentifier: ""
+  debugShaders:
+    debugReplacementPS: {fileID: 4800000, guid: 261b6db652e8ccb21169e52318134b79, type: 3}
+    hdrDebugViewPS: {fileID: 4800000, guid: d5300737070a13db346c2c0363806514, type: 3}
+  m_RendererFeatures:
+  - {fileID: 11344, guid: d585d0b2076e4c438f543332c0dc8fa6, type: 2}
+  - {fileID: 11392, guid: 59a61fb9a41863a6dbc10519e9a1575d, type: 2}
+  m_RendererFeatureMap: 65b6e4f8b66846fb2e1f226dca58116c
+  m_UseNativeRenderPass: 0
+  postProcessData: {fileID: 11363, guid: a24409e8ac1cf2a27bac2bf69f736dc0, type: 2}
+  xrSystemData: {fileID: 11364, guid: 7f1cbc45dd63c9c0ef2ab7a9b8fcf1df, type: 2}
+  shaders:
+    blitPS: {fileID: 4800000, guid: 9693ddcd754b803b81404542fdca8a31, type: 3}
+    copyDepthPS: {fileID: 4800000, guid: d32909990f285aeba0fe6905cced31a1, type: 3}
+    screenSpaceShadowPS: {fileID: 4800000, guid: c9635c50b1ec4886fb4466f643a7b92b, type: 3}
+    samplingPS: {fileID: 4800000, guid: 0042dc1ccc3f677ce6e3344f2479b8b0, type: 3}
+    stencilDeferredPS: {fileID: 4800000, guid: b9ec835ac8359efb91c9a05750c479ff, type: 3}
+    fallbackErrorPS: {fileID: 4800000, guid: eae04d85e30e16ade0639d61917d18e3, type: 3}
+    fallbackLoadingPS: {fileID: 4800000, guid: 6a3c27035d72d4ebb5ef1e665db37674, type: 3}
+    materialErrorPS: {fileID: 4800000, guid: 67a3b0f96bd70fb1c466380a2c3a526f, type: 3}
+    coreBlitPS: {fileID: 4800000, guid: a624918a08998ec43ffdcf0bed08e30c, type: 3}
+    coreBlitColorAndDepthPS: {fileID: 4800000, guid: f6181b8095990d8a64bf3bd2d1888f93, type: 3}
+    blitHDROverlay: {fileID: 4800000, guid: d65865934744ecc68cada4e5be235ddb, type: 3}
+    cameraMotionVector: {fileID: 4800000, guid: bc78ec308935cd38d734f3b6b56cb714, type: 3}
+    objectMotionVector: {fileID: 4800000, guid: 405abca598737e16f31c56738fb97506, type: 3}
+    dataDrivenLensFlare: {fileID: 4800000, guid: 75ac209b39d43198bee8da716f6abdfc, type: 3}
+  m_AssetVersion: 2
+  m_OpaqueLayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_TransparentLayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_DefaultStencilState:
+    overrideStencilState: 0
+    stencilReference: 0
+    stencilCompareFunction: 8
+    passOperation: 2
+    failOperation: 0
+    zFailOperation: 0
+  m_ShadowTransparentReceive: 0
+  m_RenderingMode: 0
+  m_DepthPrimingMode: 0
+  m_CopyDepthMode: 0
+  m_AccurateGbufferNormals: 0
+  m_IntermediateTextureMode: 1
+  useSekaiPostProcess: 0

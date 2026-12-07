@@ -1,0 +1,35 @@
+namespace Sekai
+{
+	public enum ReleaseConditionType
+	{
+		none,
+		user_rank,
+		unit_rank,
+		music_shop,
+		master_rank,
+		shop,
+		card_level,
+		present_receive,
+		music_difficulty_better_play,
+		unit_story,
+		character_rank,
+		character_live_usage_leader,
+		event_point,
+		challenge_live_character_force_release,
+		virtual_live_participation,
+		event_story,
+		inherit_complete,
+		bonds_rank,
+		rank_match,
+		special_story,
+		action_set,
+		world_bloom_chapter_start,
+		event_aggregate,
+		world_bloom_chapter_aggregate,
+		since_event_started,
+		since_event_closed,
+		since_event_first_virtual_live_end,
+		processed_serial_code,
+		read_all_action_set_in_group
+	}
+}

@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5579453892426ba679c8f0ed5afcc35c, type: 3}
+  m_Name: "MusicScoreMakerSearchConfig"
+  m_EditorClassIdentifier: ""
+  _categoryInfos:
+  - Category: 0
+    DefaultContent: 4
+    TitleWordingKey: "WORD_MUSIC_SCORE_SEARCH_CATEGORY_RECOMMEND"
+  - Category: 1
+    DefaultContent: 6
+    TitleWordingKey: "WORD_MUSIC_SCORE_SEARCH_CATEGORY_RANKING"
+  - Category: 2
+    DefaultContent: 7
+    TitleWordingKey: "WORD_MUSIC_SCORE_SEARCH_CATEGORY_NEW_ARRIVAL"
+  - Category: 4
+    DefaultContent: 5
+    TitleWordingKey: "WORD_MUSIC_SCORE_SEARCH_CATEGORY_SEARCH"

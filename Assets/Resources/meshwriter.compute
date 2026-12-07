@@ -1,0 +1,5 @@
+// ComputeShader 未恢复，仅保留内核名称。
+#pragma kernel MeshPositionUpdate
+[numthreads(1, 1, 1)] void MeshPositionUpdate(uint3 id : SV_DispatchThreadID) { }
+#pragma kernel MeshPositionNormalUpdate
+[numthreads(1, 1, 1)] void MeshPositionNormalUpdate(uint3 id : SV_DispatchThreadID) { }

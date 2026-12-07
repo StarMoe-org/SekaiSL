@@ -1,0 +1,12 @@
+using System;
+
+namespace UnityEngine.Rendering.Universal
+{
+	internal class ClipperException : global::System.Exception
+	{
+		public ClipperException(string description)
+			: base(description)
+		{
+		}
+	}
+}

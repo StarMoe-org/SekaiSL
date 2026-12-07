@@ -1,0 +1,37 @@
+namespace Sekai
+{
+	public enum APIState
+	{
+		Ready,
+		ConnectionFailed,
+		Sent,
+		SentFailed,
+		Timeout,
+		WaitResponse,
+		Interrupting,
+		Interrupted,
+		Reveived,
+		ReceiveFailed,
+		HttpClientError,
+		HttpServerError,
+		ServerMaintenance,
+		ModuleMaintenance,
+		ResponseDeserializeFailed,
+		UnknownFailed,
+		Complete,
+		FailedComplete,
+		SuccessComplete,
+		UpdateRequired,
+		UpdateDataRequired,
+		Cheat,
+		CSBan,
+		LoginBan,
+		CSInspecting,
+		InvalidToken,
+		NotReachable,
+		CookieError,
+		OutOfPeriodAprilFool2022,
+		UpdateRuleAgreementRequired,
+		UserBlockCountLimit
+	}
+}

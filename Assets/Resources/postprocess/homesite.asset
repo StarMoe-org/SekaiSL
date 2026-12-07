@@ -1,0 +1,194 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1509c91c32f166e3bc94f1c654671e56, type: 3}
+  m_Name: "ColorAdjustments"
+  m_EditorClassIdentifier: ""
+  active: 1
+  postExposure:
+    m_OverrideState: 1
+    m_Value: -0.3
+  contrast:
+    m_OverrideState: 1
+    m_Value: 8
+  colorFilter:
+    m_OverrideState: 1
+    m_Value: {r: 1, g: 1, b: 1, a: 1}
+  hueShift:
+    m_OverrideState: 1
+    m_Value: 0
+  saturation:
+    m_OverrideState: 1
+    m_Value: 4
+--- !u!114 &2
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e34ecb87484889bb5d829aae76e49397, type: 3}
+  m_Name: "HomeSite"
+  m_EditorClassIdentifier: ""
+  components:
+  - {fileID: 6}
+  - {fileID: 1}
+  - {fileID: 5}
+  - {fileID: 3}
+  - {fileID: 4}
+--- !u!114 &3
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b0aec60b6eaecf05980c098b33ae529, type: 3}
+  m_Name: "WhiteBalance"
+  m_EditorClassIdentifier: ""
+  active: 0
+  temperature:
+    m_OverrideState: 1
+    m_Value: 8
+  tint:
+    m_OverrideState: 1
+    m_Value: 0
+--- !u!114 &4
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 259e9d5123ccc8a33ce7e86f33231bb4, type: 3}
+  m_Name: "MysekaiFlarePara"
+  m_EditorClassIdentifier: ""
+  active: 1
+  isScreenFlareActive:
+    m_OverrideState: 1
+    m_Value: 1
+  screenFlareIntensity:
+    m_OverrideState: 1
+    m_Value: 0.7
+  screenFlareDirection:
+    m_OverrideState: 0
+    m_Value: 45
+  screenFlareColor1:
+    m_OverrideState: 1
+    m_Value: {r: 0.8584906, g: 0.39249262, b: 0.1579299, a: 1}
+  screenFlareColor2:
+    m_OverrideState: 1
+    m_Value: {r: 0.12776785, g: 0.6689714, b: 0.6981132, a: 0.78431374}
+  screenFlareOffset1:
+    m_OverrideState: 1
+    m_Value: -0.6
+  screenFlareOffset2:
+    m_OverrideState: 1
+    m_Value: 0.6
+  screenFlareExponent:
+    m_OverrideState: 1
+    m_Value: 2.5
+  isSunFlareActive:
+    m_OverrideState: 0
+    m_Value: 0
+  sunFlareIntensity:
+    m_OverrideState: 0
+    m_Value: 1
+  sunFlareColor1:
+    m_OverrideState: 0
+    m_Value: {r: 1, g: 1, b: 1, a: 1}
+  sunFlareColor2:
+    m_OverrideState: 0
+    m_Value: {r: 0, g: 0, b: 0, a: 0}
+  sunFlareOffset1:
+    m_OverrideState: 0
+    m_Value: 0
+  sunFlareOffset2:
+    m_OverrideState: 0
+    m_Value: 0
+  sunFlareExponent:
+    m_OverrideState: 0
+    m_Value: 1
+--- !u!114 &5
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba9357d050ef5ce540f656899df24f16, type: 3}
+  m_Name: "Bloom"
+  m_EditorClassIdentifier: ""
+  active: 1
+  skipIterations:
+    m_OverrideState: 1
+    m_Value: 1
+  threshold:
+    m_OverrideState: 1
+    m_Value: 1.2
+  intensity:
+    m_OverrideState: 1
+    m_Value: 5
+  scatter:
+    m_OverrideState: 1
+    m_Value: 0.5
+  clamp:
+    m_OverrideState: 1
+    m_Value: 65472
+  tint:
+    m_OverrideState: 1
+    m_Value: {r: 0.8679245, g: 0.79744273, b: 0.6673193, a: 1}
+  highQualityFiltering:
+    m_OverrideState: 0
+    m_Value: 0
+  downscale:
+    m_OverrideState: 0
+    m_Value: 0
+  maxIterations:
+    m_OverrideState: 0
+    m_Value: 6
+  dirtTexture:
+    m_OverrideState: 0
+    m_Value: {fileID: 0}
+    dimension: 1
+  dirtIntensity:
+    m_OverrideState: 0
+    m_Value: 16
+--- !u!114 &6
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28672de468f935ce2f4034e53acd34a4, type: 3}
+  m_Name: "SplitToning"
+  m_EditorClassIdentifier: ""
+  active: 1
+  shadows:
+    m_OverrideState: 1
+    m_Value: {r: 0.33361515, g: 0.53530765, b: 0.5943396, a: 1}
+  highlights:
+    m_OverrideState: 1
+    m_Value: {r: 0.764151, g: 0.59041923, b: 0.44335175, a: 1}
+  balance:
+    m_OverrideState: 1
+    m_Value: 16

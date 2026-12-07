@@ -1,0 +1,116 @@
+using System;
+using System.Runtime.CompilerServices;
+using MessagePack.Internal;
+using Sekai.ApiData;
+
+namespace MessagePack.Formatters.Sekai.ApiData
+{
+	public sealed class UserMysekaiCharacterTalkFormatter : global::MessagePack.Formatters.IMessagePackFormatter<global::Sekai.ApiData.UserMysekaiCharacterTalk>, global::MessagePack.Formatters.IMessagePackFormatter
+	{
+		private readonly global::MessagePack.Internal.AutomataDictionary ____keyMapping;
+
+		private readonly byte[][] ____stringByteKeys;
+
+		public UserMysekaiCharacterTalkFormatter()
+		{
+			____keyMapping = new global::MessagePack.Internal.AutomataDictionary
+			{
+				{ "mysekaiCharacterTalkId", 0 },
+				{ "isRead", 1 }
+			};
+			____stringByteKeys = new byte[2][]
+			{
+				global::MessagePack.MessagePackBinary.GetEncodedStringBytes("mysekaiCharacterTalkId"),
+				global::MessagePack.MessagePackBinary.GetEncodedStringBytes("isRead")
+			};
+		}
+
+		public int Serialize(ref byte[] bytes, int offset, global::Sekai.ApiData.UserMysekaiCharacterTalk value, global::MessagePack.IFormatterResolver formatterResolver)
+		{
+			global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::MessagePack.MessagePackBinary).TypeHandle);
+			if (value == null)
+			{
+				return global::MessagePack.MessagePackBinary.WriteNil(ref bytes, offset);
+			}
+			int num = global::MessagePack.MessagePackBinary.WriteFixedMapHeaderUnsafe(ref bytes, offset, 2) + offset;
+			num += global::MessagePack.MessagePackBinary.WriteRaw(ref bytes, num, ____stringByteKeys[0]);
+			num += global::MessagePack.MessagePackBinary.WriteInt32(ref bytes, num, value.mysekaiCharacterTalkId);
+			num += global::MessagePack.MessagePackBinary.WriteRaw(ref bytes, num, ____stringByteKeys[1]);
+			return num - offset + global::MessagePack.MessagePackBinary.WriteBoolean(ref bytes, num, value.isRead);
+		}
+
+		public global::Sekai.ApiData.UserMysekaiCharacterTalk Deserialize(byte[] bytes, int offset, global::MessagePack.IFormatterResolver formatterResolver, out int readSize)
+		{
+			global::Sekai.ApiData.UserMysekaiCharacterTalk userMysekaiCharacterTalk;
+			if (global::MessagePack.MessagePackBinary.IsNil(bytes, offset))
+			{
+				readSize = 1;
+				userMysekaiCharacterTalk = null;
+			}
+			else
+			{
+				int num = global::MessagePack.MessagePackBinary.ReadMapHeader(bytes, offset, out readSize);
+				int num2 = readSize;
+				int mysekaiCharacterTalkId;
+				bool isRead;
+				int num6;
+				if (num >= 1)
+				{
+					int num3 = num2 + offset;
+					mysekaiCharacterTalkId = 0;
+					isRead = false;
+					int num4;
+					int num5;
+					while (true)
+					{
+						global::System.ArraySegment<byte> key = global::MessagePack.MessagePackBinary.ReadStringSegment(bytes, num3, out readSize);
+						global::MessagePack.Internal.AutomataDictionary ___keyMapping = ____keyMapping;
+						num4 = readSize;
+						if (!___keyMapping.TryGetValueSafe(key, out var value))
+						{
+							readSize = global::MessagePack.MessagePackBinary.ReadNextBlock(bytes, num4 + num3);
+						}
+						else
+						{
+							if (value != 0)
+							{
+								global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::MessagePack.MessagePackBinary).TypeHandle);
+								if (value != 1)
+								{
+									readSize = global::MessagePack.MessagePackBinary.ReadNextBlock(bytes, num4 + num3);
+									goto IL_01be;
+								}
+								isRead = global::MessagePack.MessagePackBinary.ReadBoolean(bytes, num4 + num3, out readSize);
+							}
+							else
+							{
+								mysekaiCharacterTalkId = global::MessagePack.MessagePackBinary.ReadInt32(bytes, num4 + num3, out readSize);
+							}
+						}
+						IL_01be:
+						num5 = readSize;
+						if (num == 1)
+						{
+							break;
+						}
+						num3 = num5 + (num4 + num3);
+						num += -1;
+						continue;
+					}
+					num6 = num5 + (num4 + num3);
+				}
+				else
+				{
+					num6 = num2 + offset;
+					mysekaiCharacterTalkId = 0;
+					isRead = false;
+				}
+				readSize = num6 - offset;
+				userMysekaiCharacterTalk = new global::Sekai.ApiData.UserMysekaiCharacterTalk();
+				userMysekaiCharacterTalk.mysekaiCharacterTalkId = mysekaiCharacterTalkId;
+				userMysekaiCharacterTalk.isRead = isRead;
+			}
+			return userMysekaiCharacterTalk;
+		}
+	}
+}

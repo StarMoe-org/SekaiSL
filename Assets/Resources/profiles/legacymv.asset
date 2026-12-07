@@ -1,0 +1,415 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68ace5414cb98968fd204bf6f9944cf7, type: 3}
+  m_Name: "DirectionalBlur"
+  m_EditorClassIdentifier: ""
+  active: 1
+  blurType:
+    m_OverrideState: 1
+    m_Value: 0
+  blurStrength:
+    m_OverrideState: 1
+    m_Value: 0
+  blurDirection:
+    m_OverrideState: 1
+    m_Value: 0
+  blurCenterPosition:
+    m_OverrideState: 0
+    m_Value: {x: 0, y: 0}
+--- !u!114 &2
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb2ddfe7268feb7d946b4d48108e32a9, type: 3}
+  m_Name: "Solarisation"
+  m_EditorClassIdentifier: ""
+  active: 1
+  solarisation:
+    m_OverrideState: 1
+    m_Value: 0
+--- !u!114 &3
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b4b098ce40ff97e6447ecda2e795393c, type: 3}
+  m_Name: "IncidentLight"
+  m_EditorClassIdentifier: ""
+  active: 1
+  incidentLightUse:
+    m_OverrideState: 1
+    m_Value: 1
+  incidentLightAddBlend:
+    m_OverrideState: 1
+    m_Value: 1
+  incidentLightColor:
+    m_OverrideState: 1
+    m_Value: {r: 0, g: 0, b: 0, a: 1}
+  incidentLightPosition:
+    m_OverrideState: 1
+    m_Value: {x: 0, y: 0}
+  incidentLightLength:
+    m_OverrideState: 1
+    m_Value: 0
+--- !u!114 &4
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3001cb36339446ff6acf6d7f90bb3953, type: 3}
+  m_Name: "Saturation"
+  m_EditorClassIdentifier: ""
+  active: 1
+  saturation:
+    m_OverrideState: 1
+    m_Value: 1
+--- !u!114 &5
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b8cee21b8bbd76a94733d3a9fad32c6, type: 3}
+  m_Name: "SekaiDof"
+  m_EditorClassIdentifier: ""
+  active: 1
+  focusDistance:
+    m_OverrideState: 1
+    m_Value: 2
+  aperture:
+    m_OverrideState: 1
+    m_Value: 6.5
+  focalLength:
+    m_OverrideState: 1
+    m_Value: 150
+  disableForeBokeh:
+    m_OverrideState: 0
+    m_Value: 1
+--- !u!114 &6
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab26aab60e95526404b9eb8784115a86, type: 3}
+  m_Name: "ChromaticAberration"
+  m_EditorClassIdentifier: ""
+  active: 1
+  ChromaticAberrationMode:
+    m_OverrideState: 1
+    m_Value: 0
+  OffsetR:
+    m_OverrideState: 1
+    m_Value: {x: 0, y: 0}
+  OffsetG:
+    m_OverrideState: 1
+    m_Value: {x: 0, y: 0}
+  OffsetB:
+    m_OverrideState: 1
+    m_Value: {x: 0, y: 0}
+  ScaleR:
+    m_OverrideState: 1
+    m_Value: 0
+  ScaleG:
+    m_OverrideState: 1
+    m_Value: 0
+  ScaleB:
+    m_OverrideState: 1
+    m_Value: 0
+--- !u!114 &7
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43dad654e63de99396f599270a0009d0, type: 3}
+  m_Name: "LegacyDof"
+  m_EditorClassIdentifier: ""
+  active: 1
+--- !u!114 &8
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e34ecb87484889bb5d829aae76e49397, type: 3}
+  m_Name: "LegacyMV"
+  m_EditorClassIdentifier: ""
+  components:
+  - {fileID: 12}
+  - {fileID: 3}
+  - {fileID: 4}
+  - {fileID: 2}
+  - {fileID: 13}
+  - {fileID: 16}
+  - {fileID: 9}
+  - {fileID: 17}
+  - {fileID: 15}
+  - {fileID: 7}
+  - {fileID: 5}
+  - {fileID: 1}
+  - {fileID: 10}
+  - {fileID: 11}
+  - {fileID: 14}
+  - {fileID: 6}
+--- !u!114 &9
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d53dd7314390b6538d9a2d37a95718fe, type: 3}
+  m_Name: "LegacyLut"
+  m_EditorClassIdentifier: ""
+  active: 1
+  frontTex:
+    m_OverrideState: 1
+    m_Value: {fileID: 0}
+    dimension: 1
+  backTex:
+    m_OverrideState: 1
+    m_Value: {fileID: 0}
+    dimension: 1
+  frontBlend:
+    m_OverrideState: 1
+    m_Value: 0
+  backBlend:
+    m_OverrideState: 1
+    m_Value: 0
+  frontPoint:
+    m_OverrideState: 1
+    m_Value: {x: 0, y: 0}
+  frontNonPoint:
+    m_OverrideState: 1
+    m_Value: {x: 0, y: 0}
+  backPoint:
+    m_OverrideState: 1
+    m_Value: {x: 0, y: 0}
+  backNonPoint:
+    m_OverrideState: 1
+    m_Value: {x: 0, y: 0}
+--- !u!114 &10
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 30d3f7dd06dbfaac16364877548e8705, type: 3}
+  m_Name: "Antialiasing"
+  m_EditorClassIdentifier: ""
+  active: 1
+  mode:
+    m_OverrideState: 1
+    m_Value: 1
+  antialiasingQuality:
+    m_OverrideState: 0
+    m_Value: 2
+--- !u!114 &11
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14cee0f1d5586be1e05c6a0fb84dcdc2, type: 3}
+  m_Name: "Vignette"
+  m_EditorClassIdentifier: ""
+  active: 1
+  color:
+    m_OverrideState: 0
+    m_Value: {r: 0, g: 0, b: 0, a: 1}
+  center:
+    m_OverrideState: 0
+    m_Value: {x: 0.5, y: 0.5}
+  intensity:
+    m_OverrideState: 0
+    m_Value: 0
+  smoothness:
+    m_OverrideState: 0
+    m_Value: 0.2
+  roundness:
+    m_OverrideState: 0
+    m_Value: 0
+--- !u!114 &12
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60fba501ab2634f2f6e3423b59c9e493, type: 3}
+  m_Name: "LightOverlay"
+  m_EditorClassIdentifier: ""
+  active: 1
+  brightColor:
+    m_OverrideState: 1
+    m_Value: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  darkColor:
+    m_OverrideState: 1
+    m_Value: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  brightPosition:
+    m_OverrideState: 1
+    m_Value: {x: 0, y: 0}
+  darkPosition:
+    m_OverrideState: 1
+    m_Value: {x: 0, y: 0}
+--- !u!114 &13
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37cb2e15778f1079ef2d3ef11537d6bc, type: 3}
+  m_Name: "FadeOut"
+  m_EditorClassIdentifier: ""
+  active: 1
+  fadeOut:
+    m_OverrideState: 1
+    m_Value: 0.5
+  fadeOutLerp:
+    m_OverrideState: 0
+    m_Value: 0.5
+--- !u!114 &14
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 77510ec0f534641e5abbc18a0ee88f8d, type: 3}
+  m_Name: "ScreenDistortion"
+  m_EditorClassIdentifier: ""
+  active: 1
+  IntensityAmount:
+    m_OverrideState: 0
+    m_Value: 0
+  ScaleAmount:
+    m_OverrideState: 0
+    m_Value: 30
+  OffsetAmount:
+    m_OverrideState: 0
+    m_Value: 0
+  UseNoise:
+    m_OverrideState: 0
+    m_Value: 0
+  NoiseScale:
+    m_OverrideState: 0
+    m_Value: {x: 1, y: 1}
+  NoiseScrollSpeed:
+    m_OverrideState: 0
+    m_Value: {x: 0, y: 0}
+  Time:
+    m_OverrideState: 0
+    m_Value: 0
+--- !u!114 &15
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb5f7a9a1460a15f03c9f168428f0eaf, type: 3}
+  m_Name: "FadeOutBeforeProp"
+  m_EditorClassIdentifier: ""
+  active: 1
+  fadeOutBeforeProp:
+    m_OverrideState: 1
+    m_Value: 0.5
+  fadeOutBeforePropLerp:
+    m_OverrideState: 1
+    m_Value: 0.5
+--- !u!114 &16
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 870923c540003a6c9e135f6ca95bd3c3, type: 3}
+  m_Name: "SaturationBlur"
+  m_EditorClassIdentifier: ""
+  active: 1
+  saturationBlurType:
+    m_OverrideState: 1
+    m_Value: 0
+  saturation:
+    m_OverrideState: 1
+    m_Value: 1
+  alpha:
+    m_OverrideState: 1
+    m_Value: 0
+--- !u!114 &17
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad6e4cecc7157bf7690cba8317676882, type: 3}
+  m_Name: "LegacyBloom"
+  m_EditorClassIdentifier: ""
+  active: 1
+  intensity:
+    m_OverrideState: 1
+    m_Value: 0.1
+  scatter:
+    m_OverrideState: 1
+    m_Value: 2
+  useNewBlend:
+    m_OverrideState: 1
+    m_Value: 0

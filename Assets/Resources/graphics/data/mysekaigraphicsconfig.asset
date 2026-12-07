@@ -1,0 +1,711 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be3ee258e0b9c25720afea8fd44956cb, type: 3}
+  m_Name: "MysekaiGraphicsConfig"
+  m_EditorClassIdentifier: ""
+  _npcDitherStartDistanceOffset: 0.7
+  _npcDitherDistanceFallOff: 0.5
+  _npcDitherStartDistanceOffsetInPhotoMode: 0
+  _npcDitherDistanceFallOffInPhotoMode: 0.001
+  _siteObjectDitherMinDistance: 0.5
+  _siteObjectDitherDistanceLength: 1
+  _siteObjectFarDitherAlpha: 0.5
+  _siteObjectCircleDitherPositionOffset: {x: 0, y: 1.32, z: 0}
+  _siteObjectCircleDitherSize: 0.33
+  _treeFixtureViewDitherMinDistance: 0.5
+  _treeFixtureViewDitherDistanceLength: 1
+  _treeFixtureViewFarDitherAlpha: 0.5
+  _houseDitherEndDistance: 0.25
+  _houseDitherStartDistance: 1
+  _siteObjectHideDistanceInPhenomenaEdit: 12
+  _treasureShadowSettingsData:
+    _edgeSmoothness: 0.6
+  _fixtureSettings:
+    _longPressAdditiveColor: {r: 1, g: 1, b: 1, a: 0.1}
+    _customFixtureAttachPreviewDitherAlpha: 0.5
+  _stencilShadowColor: {r: 0, g: 0, b: 0, a: 0.4}
+  _isShowRenderSettingsButton: 1
+  materialRenderingSettings:
+  - name: "地面 (Opaque)"
+    settings:
+      shaderAttribute: 1
+      renderQueueSettings:
+        renderQueue: 2005
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 3
+          stencilComp: 6
+          stencilPassOp: 1
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  - name: "地面 (Alpha Blended)"
+    settings:
+      shaderAttribute: 16
+      renderQueueSettings:
+        renderQueue: 3000
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 5
+          dstBlend: 10
+        stencilSettings:
+          stencilIdReference: 3
+          stencilComp: 6
+          stencilPassOp: 1
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 0
+  - name: "地面 くり抜き"
+    settings:
+      shaderAttribute: 2
+      renderQueueSettings:
+        renderQueue: 2000
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 0
+        blendSettings:
+          srcBlend: 0
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 3
+          stencilComp: 0
+          stencilPassOp: 2
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 0
+  - name: "壁"
+    settings:
+      shaderAttribute: 3
+      renderQueueSettings:
+        renderQueue: 2060
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 5
+          stencilComp: 3
+          stencilPassOp: 1
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  - name: "壁 くり抜き (ドア用)"
+    settings:
+      shaderAttribute: 4
+      renderQueueSettings:
+        renderQueue: 2030
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 0
+        blendSettings:
+          srcBlend: 0
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 2
+          stencilComp: 8
+          stencilPassOp: 2
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 0
+  - name: "壁 くり抜き (窓用)"
+    settings:
+      shaderAttribute: 22
+      renderQueueSettings:
+        renderQueue: 2030
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 0
+        blendSettings:
+          srcBlend: 0
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 4
+          stencilComp: 8
+          stencilPassOp: 2
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 0
+  - name: "家具 部屋の中\u3000(Opaque)"
+    settings:
+      shaderAttribute: 5
+      renderQueueSettings:
+        renderQueue: 2065
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 8
+          stencilPassOp: 2
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  - name: "家具 窓の外\u3000(Opaque)"
+    settings:
+      shaderAttribute: 26
+      renderQueueSettings:
+        renderQueue: 2035
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 4
+          stencilComp: 3
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  - name: "家具 部屋の中\u3000(AlphaBlended)"
+    settings:
+      shaderAttribute: 6
+      renderQueueSettings:
+        renderQueue: 3020
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 5
+          dstBlend: 10
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 8
+          stencilPassOp: 2
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 0
+  - name: "家具 窓の外\u3000(AlphaBlended)"
+    settings:
+      shaderAttribute: 27
+      renderQueueSettings:
+        renderQueue: 2085
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 5
+          dstBlend: 10
+        stencilSettings:
+          stencilIdReference: 4
+          stencilComp: 3
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 0
+  - name: "水"
+    settings:
+      shaderAttribute: 7
+      renderQueueSettings:
+        renderQueue: 3030
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 0
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  - name: "ゲートの中の世界 くり抜き"
+    settings:
+      shaderAttribute: 8
+      renderQueueSettings:
+        renderQueue: 2100
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 0
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 4
+          stencilComp: 8
+          stencilPassOp: 2
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 0
+  - name: "ゲートの中の世界"
+    settings:
+      shaderAttribute: 9
+      renderQueueSettings:
+        renderQueue: 2110
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 5
+          dstBlend: 10
+        stencilSettings:
+          stencilIdReference: 4
+          stencilComp: 3
+          stencilPassOp: 1
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 8
+          zWrite: 0
+  - name: "サイト設置物 (Opaque)"
+    settings:
+      shaderAttribute: 10
+      renderQueueSettings:
+        renderQueue: 2040
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 1
+          stencilComp: 8
+          stencilPassOp: 2
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 0
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  - name: "サイト設置物 (AlphaBlended)"
+    settings:
+      shaderAttribute: 11
+      renderQueueSettings:
+        renderQueue: 3010
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 5
+          dstBlend: 10
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 0
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 0
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 0
+  - name: "影用メッシュ"
+    settings:
+      shaderAttribute: 12
+      renderQueueSettings:
+        renderQueue: 2020
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 5
+          dstBlend: 10
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 0
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 8
+          zWrite: 0
+  - name: "キャラクター"
+    settings:
+      shaderAttribute: 13
+      renderQueueSettings:
+        renderQueue: 2500
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 0
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 8
+          zWrite: 1
+  - name: "ドアの外"
+    settings:
+      shaderAttribute: 14
+      renderQueueSettings:
+        renderQueue: 2070
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 2
+          stencilComp: 3
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  - name: "スカイボックス"
+    settings:
+      shaderAttribute: 15
+      renderQueueSettings:
+        renderQueue: 2080
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 0
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  - name: "木 (Tree)"
+    settings:
+      shaderAttribute: 17
+      renderQueueSettings:
+        renderQueue: 2050
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 0
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  - name: "道 (Road)"
+    settings:
+      shaderAttribute: 18
+      renderQueueSettings:
+        renderQueue: 2006
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 0
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 8
+          zWrite: 0
+  - name: "ラグ (Opaque)"
+    settings:
+      shaderAttribute: 28
+      renderQueueSettings:
+        renderQueue: 2007
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 0
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 8
+          zWrite: 0
+  - name: "ラグ (AlphaBlended)"
+    settings:
+      shaderAttribute: 29
+      renderQueueSettings:
+        renderQueue: 2008
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 5
+          dstBlend: 10
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 0
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 8
+          zWrite: 0
+  - name: "グリッド (Ground)"
+    settings:
+      shaderAttribute: 20
+      renderQueueSettings:
+        renderQueue: 2025
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 0
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 8
+          zWrite: 0
+  - name: "グリッド (FloatingGround)"
+    settings:
+      shaderAttribute: 25
+      renderQueueSettings:
+        renderQueue: 2067
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 5
+          dstBlend: 10
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 0
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  - name: "グリッド (Wall)"
+    settings:
+      shaderAttribute: 19
+      renderQueueSettings:
+        renderQueue: 2061
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 4
+          stencilComp: 6
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 8
+          zWrite: 0
+  - name: "グリッド (FloatingWall)"
+    settings:
+      shaderAttribute: 24
+      renderQueueSettings:
+        renderQueue: 3022
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 5
+          dstBlend: 10
+        stencilSettings:
+          stencilIdReference: 4
+          stencilComp: 6
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  - name: "ドロップアイテム"
+    settings:
+      shaderAttribute: 21
+      renderQueueSettings:
+        renderQueue: 2010
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 0
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  - name: "部屋 2D背景"
+    settings:
+      shaderAttribute: 23
+      renderQueueSettings:
+        renderQueue: 2070
+      passRenderSettingsArray:
+      - name: "Base"
+        colorMask: 15
+        blendSettings:
+          srcBlend: 1
+          dstBlend: 0
+        stencilSettings:
+          stencilIdReference: 0
+          stencilComp: 3
+          stencilPassOp: 0
+          stencilFailOp: 0
+          stencilZFailOp: 0
+        depthSettings:
+          isActiveZWrite: 1
+          isActiveZTest: 1
+          zTest: 4
+          zWrite: 1
+  _characterSettings:
+    "<FacePlanarShadowEdges>k__BackingField": {x: 0.5912385, y: 0.61627156}
+    "<FaceSphereShadowEdge>k__BackingField": 0
+    "<FaceSphereShadowSmoothness>k__BackingField": 0.112
+    "<UseFaceShadowHorizontalLight>k__BackingField": 0
+    "<FaceSphereShadowWeight>k__BackingField": 0
+  _characterData: {fileID: 1, guid: 695c5f5833450ed41aa95722b4118ca2, type: 2}
+  _dropItemShadeSettings:
+    "<PhenomenaLightIntensity>k__BackingField": 0.4
+    "<NormalShadingIntensity>k__BackingField": 1
+    "<NormalShadingEdgeThreshold>k__BackingField": 0.65
+    "<NormalShadingEdgeSmoothness>k__BackingField": 0.04
+  _treeData:
+    _rareOverlayTexture: {fileID: 2800000, guid: 2bce6a46e7522b84f928f23945a01cff, type: 3}
+  _mysekaiObjectShadeSettings:
+    "<EdgeThreshold>k__BackingField": 0.65
+    "<EdgeSmoothness>k__BackingField": 0.04
+    "<ShadowMaskEdge1>k__BackingField": 0
+    "<ShadowMaskEdge2>k__BackingField": 0.8
+    "<DebugShadowMask>k__BackingField": 0
+  _object3DPreviewLightSettings:
+    _lightColor: {r: 1, g: 1, b: 1, a: 1}
+    _phenomenaShadeColor: {r: 0.9490196, g: 0.9490196, b: 1, a: 1}
+    _angleXZ: 0
+    _angleY: 55
+  _siteTransitionData:
+    _crossFadeDuration: 0.5
+  "<Road>k__BackingField":
+    textureScale: 2
+    roadShadowIntensity: 1.22
+    roadShadowSize: 2.13
+    roadShadowExponent: 6.12
+    roadCornerScale: 1.98
+    roadCornerExponent: 14.12
+    edgeShadowIntensity: 0.471
+    edgeShadowSize: 0.105

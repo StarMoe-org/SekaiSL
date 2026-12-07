@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d3fe8eaf3d226d17d271920b60a9fa4, type: 3}
+  m_Name: "MysekaiGridSettings"
+  m_EditorClassIdentifier: ""
+  "<MaterialLibrary>k__BackingField":
+    GridLine: {fileID: 1, guid: 1037d788b507db6469da4ef90ea6115a, type: 2}
+    DottedGridLine: {fileID: 1, guid: 73fcfd3ce9cc800429043fdd69ab4a8e, type: 2}
+    EmptyTile: {fileID: 0}
+    PlacedFixtureTile: {fileID: 1, guid: 5e86a0b8e3129f6468b4870d882f4cf2, type: 2}
+    MovingFixtureTileSafe: {fileID: 1, guid: eeb67168ccfec124483d127b2549c84a, type: 2}
+    MovingFixtureTileAlert: {fileID: 1, guid: bec29442ab3b36e4aa73a890613f7d3b, type: 2}
+    HidedFixtureTile: {fileID: 1, guid: b2a4e6e843588724cab9107128a58fa4, type: 2}
+    FloatingHighlightGridSafe: {fileID: 1, guid: c4a17a4ec26594334ad774e0fbd83437, type: 2}
+    FloatingHighlightGridAlert: {fileID: 1, guid: 3f19c336c986849babefa349c3077a41, type: 2}
+    LightPoleBodyMaterialSafe: {fileID: 1, guid: 12ce34d543d0afa4ba459bbf780afbed, type: 2}
+    LightPoleBodyMaterialAlert: {fileID: 1, guid: 65771673d42e2e845ba52dbe1c43da97, type: 2}
+    LightPoleLineMaterialSafe: {fileID: 1, guid: 7660a6aa993ab0948932e872f48a5222, type: 2}
+    LightPoleLineMaterialAlert: {fileID: 1, guid: f1a7869c4cb9898489903fa3e3608829, type: 2}
+    MotionAreaTileMaterial: {fileID: 1, guid: 40ab269421639ac46bccb9748d70a2a3, type: 2}
+    MotionDisableAreaTileMaterial: {fileID: 1, guid: 966e0c73aea0e3145b6b4ebdaa507027, type: 2}
+    MotionConflictAreaTileMaterial: {fileID: 1, guid: 8df3aa2736c6fdc4abd97e320600105e, type: 2}
+    UberMaterial: {fileID: 1, guid: 92d66ab47052b4e4ea0ae18580d855b2, type: 2}
+  "<LayoutDefine>k__BackingField":
+    GridLine: 0.02
+    GridInnerLine: 0.02
+    Checkerboard: 0.01
+    CenterRect: 0.02
+    FloatingFace: 0.01
+  "<VerticleLineSize>k__BackingField": 0.0183
+  "<HorizontalLineSize>k__BackingField": 0.0181
+  "<VerticleInnerLineSize>k__BackingField": 0.0159
+  "<HorizontalInnerLineSize>k__BackingField": 0.0147
+  "<IsShowCenterQuad>k__BackingField": 0
+  "<IsShowLine>k__BackingField": 1
+  "<IsShowInnerLine>k__BackingField": 0
+  "<PositionY>k__BackingField": 0
+  "<FloatingGridOffsetY>k__BackingField": 0.01
+  "<WallGridOffsetZ>k__BackingField": 0
+  "<IsShowCheckerboard>k__BackingField": 0

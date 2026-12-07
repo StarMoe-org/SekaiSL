@@ -1,0 +1,151 @@
+using CP;
+using UnityEngine;
+
+namespace Sekai
+{
+	public class EnvironmentConfig
+	{
+		public const string DEFAULT_MASTER_DATA_BASE_URL = "https://raw.githubusercontent.com/StarMoe-org/moesekai-masterdata-jp/main/";
+		public const string MIRROR_GHFAST_MASTER_DATA_BASE_URL = "https://ghfast.top/https://raw.githubusercontent.com/StarMoe-org/moesekai-masterdata-jp/main/";
+		public const string MIRROR_GHPROXY_MASTER_DATA_BASE_URL = "https://gh-proxy.com/https://raw.githubusercontent.com/StarMoe-org/moesekai-masterdata-jp/main/";
+		public const string PREF_MASTER_DATA_BASE_URL = "MASTER_DATA_BASE_URL";
+		public const string SIGNED_COOKIE_URL_BASE = "https://issue.sekai.colorfulpalette.org/";
+		public const string VERSION_API_URL_BASE_FORMAT = "https://game-version.sekai.colorfulpalette.org/{0}/{1}";
+
+		private static AppInfoResponse appInfo;
+		private static ApplicationLocalVersionData versionData;
+
+		public static string ClientVersionAPI { get; set; } = "7.1.0";
+		public static string ClientAppHash { get; set; } = "833770f2-7169-40b3-bb69-c0d27f312156";
+		public static string EnvironmentProfile { get; set; } = "production";
+
+		// SekaiSL: restored from the game (7.1.0) for MusicScoreMakerData.CURRENT_VERSION, which reads the client data version.
+		public static PlayerSettingConfig ConfigData { get; set; }
+
+		public static void LoadPlayerSettingConfig()
+		{
+			string playerSettingsPath = GetPlayerSettingsPath();
+			ConfigData = global::UnityEngine.Resources.Load<PlayerSettingConfig>(playerSettingsPath);
+			if (ConfigData == null)
+			{
+				global::CP.LogUtility.LogError("[PlayerSettingConfig Load ERROR]" + playerSettingsPath);
+			}
+		}
+
+		public static string GetPlayerSettingsPathParts_Environment()
+		{
+			return "production";
+		}
+
+		public static string GetPlayerSettingsPathParts_Platform()
+		{
+			return "android";
+		}
+
+		public static string GetPlayerSettingsPath()
+		{
+			string playerSettingsPathParts_Platform = GetPlayerSettingsPathParts_Platform();
+			return $"PlayerSettings/{playerSettingsPathParts_Platform}/{GetPlayerSettingsPathParts_Environment()}_{playerSettingsPathParts_Platform}";
+		}
+
+		public static string SignedCookieAPIUrlBase => SIGNED_COOKIE_URL_BASE;
+
+		public static string MasterDataBaseUrl
+		{
+			get
+			{
+				string saved = PlayerPrefs.GetString(PREF_MASTER_DATA_BASE_URL, DEFAULT_MASTER_DATA_BASE_URL);
+				if (string.IsNullOrEmpty(saved)) return DEFAULT_MASTER_DATA_BASE_URL;
+				return saved.EndsWith("/") ? saved : (saved + "/");
+			}
+			set
+			{
+				string v = string.IsNullOrEmpty(value) ? DEFAULT_MASTER_DATA_BASE_URL : value.Trim();
+				if (!v.EndsWith("/")) v += "/";
+				PlayerPrefs.SetString(PREF_MASTER_DATA_BASE_URL, v);
+				PlayerPrefs.Save();
+			}
+		}
+
+		public static AppInfoResponse AppInfo => appInfo;
+
+		// SekaiCP: kept for the custom profile code; there is no game server behind them.
+		public static string SekaiWebDomain => "https://production-web.sekai.colorfulpalette.org/";
+
+		public static string SekaiGameAPIDomain => appInfo != null ? $"https://{appInfo.domain}/" : string.Empty;
+
+		public static string ApiUrlBase => appInfo != null ? $"https://{appInfo.domain}/api/" : string.Empty;
+
+		public static string ClientVersion => ClientVersionAPI;
+
+		public static string AssetBundleUrlBase
+		{
+			get
+			{
+				if (appInfo != null)
+				{
+					return $"https://{appInfo.profile}-{appInfo.assetbundleHostHash}-assetbundle.sekai.colorfulpalette.org/";
+				}
+				global::CP.LogUtility.LogError("[EnvironmentConfig] appInfo is null");
+				return string.Empty;
+			}
+		}
+
+		public static string AssetBundleSecondaryUrlBase
+		{
+			get
+			{
+				if (appInfo != null)
+				{
+					return $"https://{appInfo.profile}-{appInfo.assetbundleHostHash}-assetbundle.sekai.colorfulpalette.net/";
+				}
+				return string.Empty;
+			}
+		}
+
+		public static string AssetBundleInfoUrlBase
+		{
+			get
+			{
+				if (appInfo != null)
+				{
+					return $"https://{appInfo.profile}-{appInfo.assetbundleHostHash}-assetbundle-info.sekai.colorfulpalette.org/api/";
+				}
+				global::CP.LogUtility.LogError("[EnvironmentConfig] appInfo is null");
+				return string.Empty;
+			}
+		}
+
+		public static ApplicationLocalVersionData VersionData
+		{
+			get
+			{
+				if (versionData == null)
+				{
+					versionData = ApplicationLocalVersionData.LoadFromStorage();
+				}
+				return versionData;
+			}
+			set
+			{
+				versionData = value;
+			}
+		}
+
+		public static string AssetBundleDataVersion => VersionData?.AssetVersion ?? string.Empty;
+
+		public static string AssetHash => VersionData?.AssetHash ?? string.Empty;
+
+		public static bool EnableDebugger => false;
+		public static bool EnableErrorSound => false;
+
+		public static void SetAppInfo(AppInfoResponse response)
+		{
+			appInfo = response;
+		}
+
+		public static void SetupLogFliter()
+		{
+		}
+	}
+}

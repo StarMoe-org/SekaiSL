@@ -1,0 +1,24 @@
+namespace Sekai
+{
+	public enum CategoryTabType
+	{
+		ALL,
+		VOCALOID,
+		LIGHT_MUSIC_CLUB,
+		IDOL,
+		STREET,
+		THEME_PARK,
+		SCHOOL_REFUSAL,
+		OTHER,
+		TOURNAMENT,
+		MY_LIST_START,
+		MY_LIST_1,
+		MY_LIST_2,
+		MY_LIST_3,
+		MY_LIST_4,
+		MY_LIST_5,
+		ADD_MY_LIST,
+		LIMITED,
+		BGM
+	}
+}

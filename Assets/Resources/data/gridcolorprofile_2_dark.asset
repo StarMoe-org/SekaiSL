@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9ad07c2154f5ff918c577fd1fa31898, type: 3}
+  m_Name: "GridColorProfile_2_Dark"
+  m_EditorClassIdentifier: ""
+  GridLine:
+    color: {r: 1, g: 1, b: 1, a: 0.2}
+  DottedGridLine:
+    color: {r: 1, g: 1, b: 1, a: 0.2}
+  EmptyTile:
+    color: {r: 1, g: 1, b: 1, a: 0}
+    color2: {r: 0, g: 0, b: 0, a: 0.1254902}
+  PlacedFixtureTile:
+    color: {r: 1, g: 1, b: 1, a: 0.12156863}
+  MovingFixtureTileSafe:
+    color: {r: 0.46666667, g: 0.93333334, b: 0.8666667, a: 0}
+  MovingFixtureTileAlert:
+    color: {r: 1, g: 0.32704395, b: 0.32704395, a: 0}
+  HidedFixtureTile:
+    color: {r: 0.8773585, g: 0.8773585, b: 0.8773585, a: 0.2}
+    color2: {r: 0.5372549, g: 0.5372549, b: 0.5372549, a: 0.4}
+  FloatingHighlightGridSafe:
+    color: {r: 0.46666667, g: 0.93333334, b: 0.8666667, a: 0.36078432}
+  FloatingHighlightGridAlert:
+    color: {r: 1, g: 0.32704395, b: 0.32704395, a: 0.4}
+  LightPoleBodyMaterialSafe:
+    color: {r: 0.43921566, g: 1, b: 0.9007444, a: 0.101960786}
+    color2: {r: 0.36470592, g: 1, b: 0.939334, a: 0.14117648}
+  LightPoleBodyMaterialAlert:
+    color: {r: 1, g: 0.3254902, b: 0.3254902, a: 0.19607843}
+    color2: {r: 1, g: 0.3254902, b: 0.3254902, a: 0.23921569}
+  LightPoleLineMaterialSafe:
+    color: {r: 0.46666667, g: 0.93333334, b: 0.8666667, a: 0.4}
+    color2: {r: 0.46666667, g: 0.93333334, b: 0.8666667, a: 0.4}
+  LightPoleLineMaterialAlert:
+    color: {r: 1, g: 0.3254902, b: 0.3254902, a: 0.4}
+    color2: {r: 1, g: 0.3254902, b: 0.3254902, a: 0.4}
+  MotionAreaTileMaterial:
+    color: {r: 1, g: 1, b: 1, a: 0.12156863}
+    color2: {r: 0, g: 0, b: 0, a: 0}
+  MotionDisableAreaTileMaterial:
+    color: {r: 0.8901961, g: 1, b: 0.43137255, a: 0.29803923}
+    color2: {r: 0, g: 0, b: 0, a: 0}
+  MotionConflictAreaTileMaterial:
+    color: {r: 0.8901961, g: 1, b: 0.43137255, a: 0.29803923}
+    color2: {r: 1, g: 1, b: 1, a: 0.29803923}

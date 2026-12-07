@@ -1,0 +1,524 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 043da0c6da03bd72c72c0b7a80c377ad, type: 3}
+  m_Name: "0001_tyw"
+  m_EditorClassIdentifier: ""
+  id: "0001_tyw"
+  avatarEvents:
+  - bar: 0
+    barProgress: 0
+    avatarMotionId: 34
+    loopBars: 2
+    offset: 0.05
+  - bar: 22
+    barProgress: 0
+    avatarMotionId: 34
+    loopBars: 3
+    offset: 0.05
+  - bar: 25
+    barProgress: 0
+    avatarMotionId: 32
+    loopBars: 0.5
+    offset: 0.025
+  - bar: 41
+    barProgress: 0
+    avatarMotionId: 34
+    loopBars: 2
+    offset: 0.05
+  - bar: 49
+    barProgress: 0
+    avatarMotionId: 32
+    loopBars: 0.5
+    offset: 0.025
+  - bar: 65
+    barProgress: 0
+    avatarMotionId: 34
+    loopBars: 2
+    offset: 0.05
+  - bar: 73
+    barProgress: 0
+    avatarMotionId: 34
+    loopBars: 4
+    offset: 0.05
+  - bar: 77
+    barProgress: 0
+    avatarMotionId: 35
+    loopBars: 0.5
+    offset: 0.05
+  penlightEvents:
+  - bar: 0
+    barProgress: 0.5
+    penlightColorId: 22
+    penlightRangeStart: 0
+    penlightRangeEnd: 0.9
+    offset: 2
+  soundEffectEvents:
+  - bar: 0
+    barProgress: 0
+    soundEffect: "se_vl_0006"
+  - bar: 77
+    barProgress: 0
+    soundEffect: "se_vl_0005"
+  ambientLightEvents:
+  - bar: 0
+    barProgress: 0
+    color: {r: 0.043137256, g: 0.19607843, b: 0.29411766, a: 1}
+    intensity: 0.01
+    characterIndex: -1
+    duration: 0
+  - bar: 0
+    barProgress: 0
+    color: {r: 0.36862746, g: 0.20784314, b: 0.11372549, a: 1}
+    intensity: 0.9
+    characterIndex: 0
+    duration: 0
+  - bar: 1
+    barProgress: 0.75
+    color: {r: 0.043137256, g: 0.19607843, b: 0.29411766, a: 1}
+    intensity: 0.01
+    characterIndex: -1
+    duration: 1.5
+  - bar: 24
+    barProgress: 0.5
+    color: {r: 0.043137256, g: 0.19607843, b: 0.29411766, a: 1}
+    intensity: 0.8
+    characterIndex: -1
+    duration: 0
+  - bar: 24
+    barProgress: 0.5
+    color: {r: 0.34901962, g: 0.34901962, b: 0.48235294, a: 1}
+    intensity: 1
+    characterIndex: 0
+    duration: 0
+  - bar: 41
+    barProgress: 0
+    color: {r: 0.043137256, g: 0.19607843, b: 0.29411766, a: 1}
+    intensity: 0.01
+    characterIndex: -1
+    duration: 2
+  - bar: 41
+    barProgress: 0
+    color: {r: 0.36862746, g: 0.20784314, b: 0.11372549, a: 1}
+    intensity: 0.6
+    characterIndex: 0
+    duration: 2
+  - bar: 48
+    barProgress: 0.9
+    color: {r: 0.34901962, g: 0.34901962, b: 0.48235294, a: 1}
+    intensity: 1
+    characterIndex: 0
+    duration: 0
+  - bar: 49
+    barProgress: 0
+    color: {r: 0.043137256, g: 0.19607843, b: 0.29411766, a: 1}
+    intensity: 0.8
+    characterIndex: -1
+    duration: 0
+  - bar: 76
+    barProgress: 0
+    color: {r: 0, g: 0, b: 0.38039216, a: 1}
+    intensity: 0.5
+    characterIndex: -1
+    duration: 2
+  - bar: 76
+    barProgress: 0
+    color: {r: 0, g: 0, b: 0.38039216, a: 1}
+    intensity: 0.5
+    characterIndex: 0
+    duration: 2
+  - bar: 78
+    barProgress: 0
+    color: {r: 0, g: 0, b: 0.38039216, a: 1}
+    intensity: 0
+    characterIndex: -1
+    duration: 4
+  - bar: 78
+    barProgress: 0
+    color: {r: 0, g: 0, b: 0.38039216, a: 1}
+    intensity: 0
+    characterIndex: 0
+    duration: 4
+  fogEvents:
+  - bar: 0
+    barProgress: 0
+    color: {r: 0.047058824, g: 0.03529412, b: 0.15294118, a: 0.5019608}
+    near: 0
+    far: 10
+    duration: 0
+  - bar: 24
+    barProgress: 0
+    color: {r: 1, g: 1, b: 1, a: 0.5019608}
+    near: 0
+    far: 0
+    duration: 0.05
+  - bar: 24
+    barProgress: 0.5
+    color: {r: 0.03529412, g: 0.03137255, b: 0.15294118, a: 0.26666668}
+    near: 0
+    far: 12
+    duration: 0.5
+  - bar: 41
+    barProgress: 0
+    color: {r: 0.047058824, g: 0.03529412, b: 0.15294118, a: 0.26666668}
+    near: 0
+    far: 11
+    duration: 0.5
+  - bar: 48
+    barProgress: 0.9
+    color: {r: 1, g: 1, b: 1, a: 0.5019608}
+    near: 0
+    far: 0
+    duration: 0.05
+  - bar: 49
+    barProgress: 0
+    color: {r: 0.03529412, g: 0.03137255, b: 0.15294118, a: 0.26666668}
+    near: 0
+    far: 12
+    duration: 0.5
+  effectEvents:
+  - bar: 0
+    barProgress: 0.5
+    assetbundleName: "stage_entry_light"
+    characterIndex: 0
+    duration: 1.875
+  - bar: 0
+    barProgress: 0.7
+    assetbundleName: "stage_spot_light"
+    characterIndex: 0
+    duration: 23.125
+  - bar: 4
+    barProgress: 0
+    assetbundleName: "stage_kira"
+    characterIndex: -1
+    duration: 9.375
+  - bar: 15
+    barProgress: 0
+    assetbundleName: "stage_kira_blue"
+    characterIndex: -1
+    duration: 6.875
+  - bar: 24
+    barProgress: 0
+    assetbundleName: "stage_kira_02"
+    characterIndex: -1
+    duration: 25
+  - bar: 24
+    barProgress: 0
+    assetbundleName: "stage_splash_front"
+    characterIndex: -1
+    duration: 1.875
+  - bar: 24
+    barProgress: 0
+    assetbundleName: "stage_splash_back"
+    characterIndex: -1
+    duration: 1.875
+  - bar: 29
+    barProgress: 0
+    assetbundleName: "stage_square"
+    characterIndex: 0
+    duration: 3.125
+  - bar: 30
+    barProgress: 0
+    assetbundleName: "stage_circle"
+    characterIndex: 0
+    duration: 1.875
+  - bar: 32
+    barProgress: 0.75
+    assetbundleName: "stage_splash_front"
+    characterIndex: -1
+    duration: 1.875
+  - bar: 32
+    barProgress: 0.75
+    assetbundleName: "stage_smoke_front"
+    characterIndex: -1
+    duration: 1.875
+  - bar: 40
+    barProgress: 0.75
+    assetbundleName: "stage_spot_light"
+    characterIndex: -1
+    duration: 7.5
+  - bar: 48
+    barProgress: 0.9
+    assetbundleName: "stage_smoke_front"
+    characterIndex: -1
+    duration: 1.875
+  - bar: 48
+    barProgress: 0.9
+    assetbundleName: "stage_splash_front"
+    characterIndex: -1
+    duration: 1.875
+  - bar: 48
+    barProgress: 0.9
+    assetbundleName: "stage_kira_03"
+    characterIndex: -1
+    duration: 23.75
+  - bar: 48
+    barProgress: 0.9
+    assetbundleName: "stage_smoke_back"
+    characterIndex: -1
+    duration: 1.875
+  - bar: 48
+    barProgress: 0.9
+    assetbundleName: "stage_splash_back"
+    characterIndex: -1
+    duration: 1.875
+  - bar: 56
+    barProgress: 0.9
+    assetbundleName: "stage_splash_front"
+    characterIndex: -1
+    duration: 1.875
+  - bar: 56
+    barProgress: 0.9
+    assetbundleName: "stage_splash_back"
+    characterIndex: -1
+    duration: 1.875
+  - bar: 56
+    barProgress: 0.9
+    assetbundleName: "stage_kira_02"
+    characterIndex: -1
+    duration: 16.25
+  - bar: 73
+    barProgress: 0
+    assetbundleName: "stage_kira_fall"
+    characterIndex: -1
+    duration: 4.375
+  stageEvents:
+  - bar: 0
+    barProgress: 0
+    assetbundleName: "piapro_searchlightcolor_clear"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 0
+    barProgress: 0
+    assetbundleName: "piapro_pillarlightcolor_clear"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 0
+    barProgress: 0
+    assetbundleName: "piapro_pillarlight_off"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 0
+    barProgress: 0
+    assetbundleName: "piapro_beamlight_off"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 0
+    barProgress: 0
+    assetbundleName: "piapro_illumination_off"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 24
+    barProgress: 0.5
+    assetbundleName: "piapro_searchlightcolor_blue"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 24
+    barProgress: 0.5
+    assetbundleName: "piapro_pillarlightcolor_blue"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 24
+    barProgress: 0.5
+    assetbundleName: "piapro_searchlight_001_b02"
+    loopBars: 2.5
+    stageIndex: -1
+    fade: 0
+  - bar: 24
+    barProgress: 0.5
+    assetbundleName: "piapro_illumination_001_b01"
+    loopBars: 4
+    stageIndex: -1
+    fade: 0
+  - bar: 24
+    barProgress: 0.5
+    assetbundleName: "piapro_pillarlight_001_b2"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 24
+    barProgress: 0.5
+    assetbundleName: "piapro_beamlight_001_b00"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 24
+    barProgress: 0.5
+    assetbundleName: "piapro_speakerlight_on"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 24
+    barProgress: 0.5
+    assetbundleName: "piapro_speaker_001_b1"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 24
+    barProgress: 0.5
+    assetbundleName: "piapro_beamlight_off"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 40
+    barProgress: 0
+    assetbundleName: "piapro_speaker_off"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 40
+    barProgress: 0
+    assetbundleName: "piapro_illumination_off"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 40
+    barProgress: 0
+    assetbundleName: "piapro_searchlightcolor_clear"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 48
+    barProgress: 0.5
+    assetbundleName: "piapro_searchlightcolor_blue"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 48
+    barProgress: 0.5
+    assetbundleName: "piapro_searchlight_001_b02"
+    loopBars: 2.5
+    stageIndex: -1
+    fade: 0
+  - bar: 48
+    barProgress: 0.5
+    assetbundleName: "piapro_speaker_001_b1"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 48
+    barProgress: 0.5
+    assetbundleName: "piapro_illumination_001_b01"
+    loopBars: 4
+    stageIndex: -1
+    fade: 0
+  - bar: 77
+    barProgress: 0
+    assetbundleName: "piapro_speaker_off"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 77
+    barProgress: 0
+    assetbundleName: "piapro_illumination_off"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 77
+    barProgress: 0
+    assetbundleName: "piapro_pillarlightcolor_clear"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 77
+    barProgress: 0
+    assetbundleName: "piapro_speakerlight_off"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  - bar: 77
+    barProgress: 0
+    assetbundleName: "piapro_searchlightcolor_clear"
+    loopBars: 1
+    stageIndex: -1
+    fade: 0
+  extensionModelAnimationEvents:
+  - bar: 0
+    barProgress: 0
+    assetbundleName: "piapro_slcolorall_clear"
+    loopBars: 1
+    fade: 0
+  - bar: 0
+    barProgress: 0
+    assetbundleName: "piapro_blcolorall_clear"
+    loopBars: 1
+    fade: 0
+  - bar: 24
+    barProgress: 0.5
+    assetbundleName: "piapro_slcolorall_blue"
+    loopBars: 1
+    fade: 0
+  - bar: 24
+    barProgress: 0.51
+    assetbundleName: "piapro_slcolorbottom_clear"
+    loopBars: 1
+    fade: 0
+  - bar: 24
+    barProgress: 0.5
+    assetbundleName: "piapro_sltop_sway01-b01"
+    loopBars: 3
+    fade: 0
+  - bar: 24
+    barProgress: 0.5
+    assetbundleName: "piapro_slside_sway01-b01"
+    loopBars: 3
+    fade: 0
+  - bar: 40
+    barProgress: 0.5
+    assetbundleName: "piapro_slcolorall_clear"
+    loopBars: 1
+    fade: 0
+  - bar: 48
+    barProgress: 0.5
+    assetbundleName: "piapro_slcolorall_blue"
+    loopBars: 1
+    fade: 0
+  - bar: 48
+    barProgress: 0.5
+    assetbundleName: "piapro_sltop_sway01-b01"
+    loopBars: 3
+    fade: 0
+  - bar: 48
+    barProgress: 0.5
+    assetbundleName: "piapro_slbottom_sway01-b01"
+    loopBars: 3
+    fade: 0
+  - bar: 48
+    barProgress: 0.5
+    assetbundleName: "piapro_slside_sway01-b01"
+    loopBars: 3
+    fade: 0
+  - bar: 77
+    barProgress: 0
+    assetbundleName: "piapro_slcolorall_clear"
+    loopBars: 1
+    fade: 0
+  jumpEvents:
+  - bar: 49
+    barProgress: 0
+    maxHeight: 5
+    powerMin: 0.8
+    powerMax: 3
+    gravity: 2
+    isInfinite: 0
+    duration: 24
+    cpuRandomTimeMin: 1.5
+    cpuRandomTimeMax: 4
+    autoJumpRandomness: 0.4
+  actionTimeEvents: []
+  penlightTimeEvents: []

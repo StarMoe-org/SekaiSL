@@ -1,0 +1,264 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!200 &1
+ShaderVariantCollection:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: "LiveUberPost"
+  m_Shaders:
+  - first: {fileID: 4800000, guid: fd98d02b28af4539ce9dd8f00109085c, type: 3}
+    second:
+      variants:
+      - keywords: ""
+        passType: 0
+  - first: {fileID: 4800000, guid: 8d28c1959de0eeb4fb62391a5a119919, type: 3}
+    second:
+      variants:
+      - keywords: ""
+        passType: 0
+  - first: {fileID: 4800000, guid: 3351830cd2b3141c692f8dfc169b379e, type: 3}
+    second:
+      variants:
+      - keywords: ""
+        passType: 0
+  - first: {fileID: 4800000, guid: a109802a64d98475abddd34d7628f6a2, type: 3}
+    second:
+      variants:
+      - keywords: ""
+        passType: 0
+  - first: {fileID: 4800000, guid: e9e83312761224dbb8291760b031a7cf, type: 3}
+    second:
+      variants:
+      - keywords: ""
+        passType: 0
+  - first: {fileID: 4800000, guid: 225c16489965bd74c99af08193e72676, type: 3}
+    second:
+      variants:
+      - keywords: ""
+        passType: 0
+  - first: {fileID: 4800000, guid: 5f80568f30c5b4257896c0caeb5f49fa, type: 3}
+    second:
+      variants:
+      - keywords: ""
+        passType: 0
+  - first: {fileID: 4800000, guid: 99ca4143b7a024afd8cec00d781e68fd, type: 3}
+    second:
+      variants:
+      - keywords: ""
+        passType: 0
+  - first: {fileID: 4800000, guid: 89b76044945814cac9c7d0fac9e889da, type: 3}
+    second:
+      variants:
+      - keywords: ""
+        passType: 0
+  - first: {fileID: 4800000, guid: e52fec43c8e304933b012a16ef770e98, type: 3}
+    second:
+      variants:
+      - keywords: ""
+        passType: 0
+  - first: {fileID: 4800000, guid: bf07fd74c7c464073aa2be18676cc404, type: 3}
+    second:
+      variants:
+      - keywords: ""
+        passType: 0
+      - keywords: "_BLOOM"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _INCIDENT_LIGHT"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _INCIDENT_LIGHT _LIGHT_OVERLAY"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _INCIDENT_LIGHT _SATURATION"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _INCIDENT_LIGHT _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _INCIDENT_LIGHT _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _INCIDENT_LIGHT _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _INCIDENT_LIGHT _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _LIGHT_OVERLAY"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _LIGHT_OVERLAY _SATURATION"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _LIGHT_OVERLAY _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _LIGHT_OVERLAY _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _SATURATION"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _COLOR_LUT _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _INCIDENT_LIGHT"
+        passType: 0
+      - keywords: "_BLOOM _INCIDENT_LIGHT _LIGHT_OVERLAY"
+        passType: 0
+      - keywords: "_BLOOM _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION"
+        passType: 0
+      - keywords: "_BLOOM _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _INCIDENT_LIGHT _SATURATION"
+        passType: 0
+      - keywords: "_BLOOM _INCIDENT_LIGHT _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _INCIDENT_LIGHT _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _INCIDENT_LIGHT _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _INCIDENT_LIGHT _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _LIGHT_OVERLAY"
+        passType: 0
+      - keywords: "_BLOOM _LIGHT_OVERLAY _SATURATION"
+        passType: 0
+      - keywords: "_BLOOM _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _LIGHT_OVERLAY _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _LIGHT_OVERLAY _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _SATURATION"
+        passType: 0
+      - keywords: "_BLOOM _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_BLOOM _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_BLOOM _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_COLOR_LUT"
+        passType: 0
+      - keywords: "_COLOR_LUT _INCIDENT_LIGHT"
+        passType: 0
+      - keywords: "_COLOR_LUT _INCIDENT_LIGHT _LIGHT_OVERLAY"
+        passType: 0
+      - keywords: "_COLOR_LUT _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION"
+        passType: 0
+      - keywords: "_COLOR_LUT _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_COLOR_LUT _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_COLOR_LUT _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_COLOR_LUT _INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_COLOR_LUT _INCIDENT_LIGHT _SATURATION"
+        passType: 0
+      - keywords: "_COLOR_LUT _INCIDENT_LIGHT _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_COLOR_LUT _INCIDENT_LIGHT _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_COLOR_LUT _INCIDENT_LIGHT _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_COLOR_LUT _INCIDENT_LIGHT _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_COLOR_LUT _LIGHT_OVERLAY"
+        passType: 0
+      - keywords: "_COLOR_LUT _LIGHT_OVERLAY _SATURATION"
+        passType: 0
+      - keywords: "_COLOR_LUT _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_COLOR_LUT _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_COLOR_LUT _LIGHT_OVERLAY _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_COLOR_LUT _LIGHT_OVERLAY _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_COLOR_LUT _SATURATION"
+        passType: 0
+      - keywords: "_COLOR_LUT _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_COLOR_LUT _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_COLOR_LUT _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_COLOR_LUT _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_DIRECTIONAL_BLUR"
+        passType: 0
+      - keywords: "_INCIDENT_LIGHT"
+        passType: 0
+      - keywords: "_INCIDENT_LIGHT _LIGHT_OVERLAY"
+        passType: 0
+      - keywords: "_INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION"
+        passType: 0
+      - keywords: "_INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_INCIDENT_LIGHT _LIGHT_OVERLAY _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_INCIDENT_LIGHT _SATURATION"
+        passType: 0
+      - keywords: "_INCIDENT_LIGHT _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_INCIDENT_LIGHT _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_INCIDENT_LIGHT _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_INCIDENT_LIGHT _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_LIGHT_OVERLAY"
+        passType: 0
+      - keywords: "_LIGHT_OVERLAY _SATURATION"
+        passType: 0
+      - keywords: "_LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_LIGHT_OVERLAY _SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_LIGHT_OVERLAY _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_LIGHT_OVERLAY _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_RADIAL_BLUR"
+        passType: 0
+      - keywords: "_SATURATION"
+        passType: 0
+      - keywords: "_SATURATION _SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_SATURATION _SATURATION_BLUR_V2"
+        passType: 0
+      - keywords: "_SATURATION_BLUR_V1"
+        passType: 0
+      - keywords: "_SATURATION_BLUR_V2"
+        passType: 0
+  - first: {fileID: 0}
+    second:
+      variants:
+      - keywords: ""
+        passType: 0

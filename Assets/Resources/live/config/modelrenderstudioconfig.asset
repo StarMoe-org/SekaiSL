@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5b3666dc311a13e2e69a3b2af9d10bb, type: 3}
+  m_Name: "ModelRenderStudioConfig"
+  m_EditorClassIdentifier: ""
+  defaultCameraSetting:
+    ZoomDuration: 0.4
+    BottomLowerLimitPosition: 0
+    BottomUpperLimitPosition: 0
+    TopLowerLimitPosition: 1.09
+    TopUpperLimitPosition: 1
+    NearSize: 1.2
+    FarSize: 0.8
+  commonOrthoCameraCameraData:
+    ZoomDuration: 0.4
+    BottomLowerLimitPosition: 0
+    BottomUpperLimitPosition: 0
+    TopLowerLimitPosition: 1
+    TopUpperLimitPosition: 1.09
+    NearSize: 0.8
+    FarSize: 1.2
+  commonPerspectiveCameraData:
+    ZoomDuration: 0.35
+    BottomLowerLimitPosition: 0.4
+    BottomUpperLimitPosition: 0.85
+    TopLowerLimitPosition: 1.25
+    TopUpperLimitPosition: 0.85
+    NearZ: 2.3
+    FarZ: 4.5
+    Fov: 25
+  costumeViewer:
+    ZoomDuration: 0.35
+    BottomLowerLimitPosition: 0.4
+    BottomUpperLimitPosition: 0.85
+    TopLowerLimitPosition: 1.25
+    TopUpperLimitPosition: 0.85
+    NearZ: 2.3
+    FarZ: 4.5
+    Fov: 25
+  costumeSelect:
+    ZoomDuration: 0.35
+    BottomLowerLimitPosition: 0.4
+    BottomUpperLimitPosition: 0.85
+    TopLowerLimitPosition: 1.25
+    TopUpperLimitPosition: 0.85
+    NearZ: 2.3
+    FarZ: 4.5
+    Fov: 25
+  costumeShop:
+    ZoomDuration: 0.35
+    BottomLowerLimitPosition: 0.4
+    BottomUpperLimitPosition: 0.85
+    TopLowerLimitPosition: 1.25
+    TopUpperLimitPosition: 0.85
+    NearZ: 2.3
+    FarZ: 4.5
+    Fov: 25

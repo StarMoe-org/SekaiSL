@@ -1,0 +1,574 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Cysharp.Threading.Tasks;
+using Sekai.ApiData;
+using UnityEngine;
+using ReSekai;
+using G = ReSekai.ReSekaiGui;
+
+namespace Sekai.SLPlayer
+{
+	/// <summary>
+	/// The chart pages of the start screen: the library of charts made with the game's editor (SLCharts) and the official
+	/// creators' charts of the master data. A chart opens in the editor, plays like a song, and imports or exports as the
+	/// editor's own JSON.
+	/// </summary>
+	public partial class SLBootDashboard
+	{
+		private enum Tab
+		{
+			Songs,
+			Charts,
+			Creators,
+			Stats
+		}
+
+		private const float ChartRowHeight = 58f;
+
+		private Tab tab;
+		private string chartId;
+		private int creatorId;
+		private Vector2 chartScroll;
+		private string renameText;
+		private string renameFor;
+		private string deleteArmed;
+		private List<MasterCustomMusicScoreOfficialCreator> creators;
+
+		private static readonly string[] TabNames = { "歌曲", "我的谱面", "约稿谱面", "统计" };
+
+		private SLCharts.Entry CurrentChart => chartId == null ? null : SLCharts.Find(chartId);
+
+		private List<MasterCustomMusicScoreOfficialCreator> Creators => creators ?? (ready ? creators = SLCharts.OfficialCreatorCharts() : new List<MasterCustomMusicScoreOfficialCreator>());
+
+		private MasterCustomMusicScoreOfficialCreator CurrentCreator => Creators.FirstOrDefault(c => c.id == creatorId);
+
+		/// <summary>Remote control: show the library (with a chart selected) or the creator charts, as play shows its song.</summary>
+		public void RemoteShowCharts(bool creators, string chart = null, int creator = 0)
+		{
+			tab = creators ? Tab.Creators : Tab.Charts;
+			deleteArmed = null;
+			if (chart != null) chartId = chart;
+			if (creator != 0) creatorId = creator;
+		}
+
+		/// <summary>
+		/// The four tabs over the list, inside its width: with their counts when they fit, else without, else the width
+		/// shared out evenly.
+		/// </summary>
+		private void DrawTabs(Rect r)
+		{
+			const float gap = 6f;
+			int n = TabNames.Length;
+			var counts = new string[n];
+			for (int i = 0; i < n; i++)
+			{
+				int count = i == 0 ? musics.Count : i == 1 ? SLCharts.All.Count : i == 2 ? Creators.Count : 0;
+				counts[i] = count > 0 ? count.ToString() : null;
+			}
+			var widths = new float[n];
+			float Measure(bool withCounts)
+			{
+				float total = gap * (n - 1);
+				for (int i = 0; i < n; i++)
+				{
+					widths[i] = G.ButtonWidth(TabNames[i], ReSekaiIcon.None, 14, r.height, withCounts ? counts[i] : null);
+					total += widths[i];
+				}
+				return total;
+			}
+			bool showCounts = Measure(true) <= r.width;
+			if (!showCounts && Measure(false) > r.width)
+			{
+				for (int i = 0; i < n; i++) widths[i] = (r.width - gap * (n - 1)) / n;
+			}
+			float x = r.x;
+			for (int i = 0; i < n; i++)
+			{
+				if (G.Button(new Rect(x, r.y, widths[i], r.height), TabNames[i], ReSekaiIcon.None, G.Look.Ghost, tab == (Tab)i, null, showCounts ? counts[i] : null, 14) && tab != (Tab)i)
+				{
+					tab = (Tab)i;
+					deleteArmed = null;
+				}
+				x += widths[i] + gap;
+			}
+		}
+
+		// ------------------------------------------------------------------ 我的谱面
+
+		private void DrawChartList(Rect view, float width)
+		{
+			List<SLCharts.Entry> all = SLCharts.All;
+			if (all.Count == 0)
+			{
+				G.Text(view, "还没有谱面：在歌曲页用「改编」或「新建」打开编辑器，或导入文件", 13, G.TextFaint, false, TextAnchor.MiddleCenter);
+				return;
+			}
+			width = Mathf.Min(G.BeginScroll(11, view, ref chartScroll, all.Count * ChartRowHeight), width);
+			for (int i = 0; i < all.Count; i++)
+			{
+				SLCharts.Entry e = all[i];
+				bool on = e.Id == chartId;
+				Rect row = new Rect(0f, i * ChartRowHeight, width, ChartRowHeight - 4f);
+				if (G.ListRow(row, on, 0x6C00 + i) && !on && !launcher.Busy)
+				{
+					chartId = e.Id;
+					deleteArmed = null;
+				}
+				if (Event.current.type != EventType.Repaint) continue;
+				G.Line(new Rect(row.x + 14f, row.y + 6f, row.width - 28f, 24f), e.Title, 14, G.TextColor, on);
+				string song = Master.GetMasterMusicAll(e.MusicId)?.music?.title ?? ("#" + e.MusicId);
+				G.Line(new Rect(row.x + 14f, row.y + 30f, row.width - 28f, 18f), $"{song} · 物量 {e.NoteCount} · {Ago(e.UpdatedAt)}", 12, G.TextFaint);
+			}
+			G.EndScroll();
+		}
+
+		private static string Ago(long ms)
+		{
+			DateTime t = DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime;
+			return t.Date == DateTime.Now.Date ? t.ToString("HH:mm") : t.ToString("yyyy-MM-dd");
+		}
+
+		private void DrawChartListActions(Rect r)
+		{
+			// Android has no folder to open (imports come through the system picker): the import button takes the row.
+			float w = SLAndroidFiles.Active ? r.width : (r.width - 8f) / 2f;
+			if (G.Button(new Rect(r.x, r.y, w, r.height), "导入", ReSekaiIcon.Download, G.Look.Panel, false, "导入谱面编辑器的 JSON、游戏服务器格式（gzip+base64）、SUS 或 USC（SUS、USC 对应歌曲页里选中的歌和难度）"))
+			{
+				ImportChart();
+			}
+			if (!SLAndroidFiles.Active && G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "文件夹", ReSekaiIcon.Folder, G.Look.Panel, false, "打开谱面所在的文件夹"))
+			{
+				SLFileDialog.OpenFolder(SLFileDialog.Supported ? SLCharts.Root : SLCharts.Inbox);
+			}
+		}
+
+		private void ImportChart()
+		{
+			if (launcher.Busy) return;
+			string path = null;
+			if (SLFileDialog.Supported)
+			{
+				path = SLFileDialog.OpenChart();
+				if (path == null) return;
+			}
+			else if (SLAndroidFiles.Active)
+			{
+				SLAndroidFiles.Pick(SLCharts.Picked);
+			}
+			int song = musicId;
+			string diff = difficulty.ToString();
+			launcher.Run("导入谱面", false, async ct =>
+			{
+				if (SLAndroidFiles.Active)
+				{
+					string picked;
+					while ((picked = SLAndroidFiles.TakePicked()) == null) await UniTask.Delay(200, cancellationToken: ct);
+					if (picked.Length == 0)
+					{
+						launcher.Status = "没有选文件";
+						return;
+					}
+					if (picked[0] == '!')
+					{
+						launcher.Status = "读不到这个文件：" + picked.Substring(1);
+						return;
+					}
+					try
+					{
+						await ImportFile(picked, song, diff, ct);
+					}
+					finally
+					{
+						System.IO.File.Delete(picked);
+					}
+					return;
+				}
+				if (path == null)
+				{
+					launcher.Status = await SLCharts.ImportInboxAsync(song, ct, diff);
+					SelectNewest();
+					return;
+				}
+				await ImportFile(path, song, diff, ct);
+			}).Forget();
+		}
+
+		private async UniTask ImportFile(string path, int song, string diff, System.Threading.CancellationToken ct)
+		{
+			try
+			{
+				var warnings = new List<string>();
+				SLCharts.Entry entry = await SLCharts.ImportAsync(path, song, ct, warnings, diff);
+				chartId = entry.Id;
+				launcher.Status = "已导入：" + entry.Title + (warnings.Count > 0 ? "（" + string.Join("；", warnings.Take(3)) + "）" : string.Empty);
+			}
+			catch (SLCharts.ImportException ex)
+			{
+				launcher.Status = ex.Message;
+			}
+		}
+
+		private void SelectNewest()
+		{
+			SLCharts.Entry newest = SLCharts.All.FirstOrDefault();
+			if (newest != null) chartId = newest.Id;
+		}
+
+		private float DrawChartDetailBody(G.Column col, SLCharts.Entry e)
+		{
+			MasterMusicAll music = Master.GetMasterMusicAll(e.MusicId);
+			if (renameFor != e.Id)
+			{
+				renameFor = e.Id;
+				renameText = e.Title;
+			}
+			Heading(col.Take(24f, 10f), "谱面", SourceCaption(e.Source));
+			Rect nameRow = col.Take(44f, 10f);
+			float saveWidth = 84f;
+			renameText = G.TextField(new Rect(nameRow.x, nameRow.y, nameRow.width - saveWidth - 8f, nameRow.height), "sl-chart-name", renameText, 60, "谱面名称", ReSekaiIcon.Pencil);
+			bool was = GUI.enabled;
+			GUI.enabled = was && !string.IsNullOrWhiteSpace(renameText) && renameText != e.Title;
+			if (G.Button(new Rect(nameRow.xMax - saveWidth, nameRow.y, saveWidth, nameRow.height), "改名", ReSekaiIcon.Check))
+			{
+				SLCharts.Rename(e, renameText);
+				launcher.Status = "已改名";
+			}
+			GUI.enabled = was;
+			string song = music?.music?.title ?? ("#" + e.MusicId);
+			G.Line(col.Take(20f, 4f), $"{song} · 基于 {DifficultyLabel(CP.TextUtility.StringToEnum(e.Difficulty, MusicDifficulty.none))} · 物量 {e.NoteCount}", 13, G.TextColor);
+			SLRecords.Record best = SLRecords.Get(SLRecords.ChartKey(e.Id));
+			string bestLine = best == null ? "还没有成绩" : $"最高 {best.Score:N0} · 最大连击 {best.MaxCombo}" + (best.AllPerfect ? " · ALL PERFECT" : best.FullCombo ? " · FULL COMBO" : string.Empty);
+			G.Line(col.Take(20f, 16f), $"改于 {DateTimeOffset.FromUnixTimeMilliseconds(e.UpdatedAt).LocalDateTime:yyyy-MM-dd HH:mm} · " + bestLine, 12, G.TextDim);
+			if (last != null && last.ChartId == e.Id) DrawLast(ref col);
+
+			Heading(col.Take(24f, 10f), "操作", null);
+			Rect a = col.Take(44f, 8f);
+			float w = (a.width - 16f) / 3f;
+			if (G.Button(new Rect(a.x, a.y, w, a.height), "编辑", ReSekaiIcon.Pencil, G.Look.Outline, false, "用游戏的谱面编辑器打开"))
+			{
+				launcher.Status = OpenEditor(e, 0, null, 0) ?? launcher.Status;
+			}
+			if (G.Button(new Rect(a.x + w + 8f, a.y, w, a.height), "复制", ReSekaiIcon.Copy))
+			{
+				chartId = SLCharts.Duplicate(e).Id;
+				launcher.Status = "已复制";
+			}
+			bool armed = deleteArmed == e.Id;
+			if (G.Button(new Rect(a.x + (w + 8f) * 2f, a.y, w, a.height), armed ? "确认删除" : "删除", ReSekaiIcon.Trash, armed ? G.Look.Danger : G.Look.Panel, false, armed ? "再点一次删除这个谱面" : null))
+			{
+				if (!armed)
+				{
+					deleteArmed = e.Id;
+				}
+				else
+				{
+					SLCharts.Delete(e);
+					deleteArmed = null;
+					chartId = null;
+					launcher.Status = "已删除";
+					return col.Y;
+				}
+			}
+			Heading(col.Take(24f, 10f), "导出", "前两种是游戏编辑器自己的格式；SUS、USC 给其他谱面工具用");
+			string[] labels = { "JSON", "服务器格式", "SUS", "USC" };
+			string[] tips =
+			{
+				"游戏谱面编辑器的 JSON（MusicScoreMakerData），导入回来完全一样",
+				"同一份 JSON，按游戏服务器存放的方式 gzip 再 base64",
+				"游戏自己的谱面格式，游戏的解析器读回来是同一份谱面",
+				"社区谱面格式（Sonolus、MikuMikuWorld 等）"
+			};
+			for (int row = 0; row < 2; row++)
+			{
+				Rect b = col.Take(44f, row == 1 ? 18f : 8f);
+				float w2 = (b.width - 8f) / 2f;
+				for (int k = 0; k < 2; k++)
+				{
+					int f = row * 2 + k;
+					if (G.Button(new Rect(b.x + k * (w2 + 8f), b.y, w2, b.height), labels[f], ReSekaiIcon.Upload, G.Look.Panel, false, tips[f]))
+					{
+						ExportChart(e, (SLCharts.Format)f);
+					}
+				}
+			}
+			return col.Y;
+		}
+
+		private static string SourceCaption(string source)
+		{
+			if (string.IsNullOrEmpty(source)) return null;
+			if (source.StartsWith("creator:", StringComparison.Ordinal)) return "官方约稿谱面";
+			if (source.StartsWith("official:", StringComparison.Ordinal)) return "改编自官方谱面";
+			if (source.StartsWith("import:", StringComparison.Ordinal)) return "导入：" + source.Substring(7);
+			if (source.StartsWith("copy:", StringComparison.Ordinal)) return "复制";
+			return "自己新建";
+		}
+
+		private void ExportChart(SLCharts.Entry e, SLCharts.Format format)
+		{
+			string name = SLCharts.ExportFileName(e, format);
+			string path = SLFileDialog.Supported ? SLFileDialog.SaveChart(name, format) : SLCharts.FreeExportPath(name);
+			if (path == null) return;
+			var warnings = new List<string>();
+			string error = SLCharts.Export(e, path, format, warnings);
+			if (error == null && SLAndroidFiles.Active)
+			{
+				try
+				{
+					path = SLAndroidFiles.Publish(path, SLAndroidFiles.ExportFolder, SLAndroidFiles.Mime(format));
+				}
+				catch (Exception ex)
+				{
+					error = "导出到“下载”文件夹失败，文件留在 " + path + "：" + ex.Message;
+				}
+			}
+			launcher.Status = error ?? "已导出：" + path + (warnings.Count > 0 ? "（" + string.Join("；", warnings.Take(3)) + "）" : string.Empty);
+			if (error == null && !SLFileDialog.Supported && !SLAndroidFiles.Active) SLFileDialog.OpenFolder(SLCharts.ExportDir);
+		}
+
+		private void DrawChartPlay(Rect r, SLCharts.Entry e, bool compact)
+		{
+			const float h = 48f;
+			bool was = GUI.enabled;
+			GUI.enabled = was && ready && Master.GetMasterMusicAll(e.MusicId) != null;
+			float playWidth = G.ButtonWidth("开始演奏", ReSekaiIcon.Play, 15, h, null, ReSekaiIcon.None, null, true, compact ? 18f : 28f);
+			Rect play = new Rect(r.xMax - playWidth, r.center.y - h / 2f, playWidth, h);
+			if (G.Button(play, "开始演奏", ReSekaiIcon.Play, G.Look.Accent, false, null, null, 15))
+			{
+				PlayChart(e, false);
+			}
+			float left = DrawAutoButtons(play, perfect => PlayChart(e, true, perfect));
+			GUI.enabled = was;
+			if (Event.current.type == EventType.Repaint && left - r.x - 16f >= 120f)
+			{
+				G.Line(new Rect(r.x, r.y, left - r.x - 16f, r.height), e.Title, compact ? 13 : 14, G.TextColor, true);
+			}
+		}
+
+		/// <summary>完美演奏 and 自动演奏, left of the play button; returns where they start.</summary>
+		private static float DrawAutoButtons(Rect play, Action<bool> run)
+		{
+			float autoWidth = G.ButtonWidth("自动演奏", ReSekaiIcon.None, 14, play.height, null, ReSekaiIcon.None, null, false, 18f);
+			Rect auto = new Rect(play.x - 10f - autoWidth, play.y, autoWidth, play.height);
+			if (G.Button(auto, "自动演奏", ReSekaiIcon.None, G.Look.Panel, false, "游戏的 AUTO：判定显示 AUTO、分数打折，看谱面用", null, 14))
+			{
+				run(false);
+			}
+			float perfectWidth = G.ButtonWidth("完美演奏", ReSekaiIcon.None, 14, play.height, null, ReSekaiIcon.None, null, false, 18f);
+			Rect perfect = new Rect(auto.x - 10f - perfectWidth, play.y, perfectWidth, play.height);
+			if (G.Button(perfect, "完美演奏", ReSekaiIcon.None, G.Look.Panel, false, "自动演奏，但每个音符都像正点按下：全 PERFECT，正常计分和技能（不计成绩）", null, 14))
+			{
+				run(true);
+			}
+			return perfect.x;
+		}
+
+		/// <summary>Plays a library chart. Returns an error message, or null when the live is on its way.</summary>
+		public string PlayChart(SLCharts.Entry e, bool auto, bool perfect = false)
+		{
+			if (launcher.Busy || !ready) return "还在同步或下载，稍后再试";
+			MasterMusicAll music = Master.GetMasterMusicAll(e.MusicId);
+			if (music == null) return $"谱面用的歌曲（编号 {e.MusicId}）不在当前游戏数据里";
+			if (e.VocalId == 0 || (music.musicVocals ?? new MasterMusicVocal[0]).All(v => v.id != e.VocalId))
+			{
+				MasterMusicVocal vocal = (music.musicVocals ?? new MasterMusicVocal[0]).OrderBy(v => v.seq).FirstOrDefault();
+				if (vocal == null) return "这首歌没有演唱版本";
+				e.VocalId = vocal.id;
+			}
+			StartLive(e.MusicId, e.VocalId, string.IsNullOrEmpty(e.Difficulty) || e.Difficulty == "none" ? "master" : e.Difficulty, () => SLLaunch.RequestPlayChart(e, auto, perfect));
+			return null;
+		}
+
+		/// <summary>Downloads what the live loads outside its own download step, then starts it (SLLaunch.PrepareLiveAsync).</summary>
+		private void StartLive(int song, int vocal, string diff, Action start)
+		{
+			launcher.Run("准备演奏", false, async ct =>
+			{
+				await SLLaunch.PrepareLiveAsync(song, vocal, diff, (s, _) => launcher.Status = s, ct);
+				start();
+			}).Forget();
+		}
+
+		/// <summary>重放 a play of the statistics: downloads like a live, then plays its recording. Returns an error or null.</summary>
+		public string StartReplay(SLStats.Play p)
+		{
+			if (launcher.Busy) return "正在忙，稍后再试";
+			SLReplay.Recording r = SLReplay.Load(p.At);
+			if (r == null) return $"这一局没有重放（只留最近 {SLReplay.Keep} 局，录制之前的版本也没有）";
+			SLCharts.Entry chart = r.Head.ChartId != null ? SLCharts.Find(r.Head.ChartId) : null;
+			if (r.Head.ChartId != null && chart == null) return "这一局的谱面已经删除了";
+			StartLive(r.Head.MusicId, r.Head.VocalId, r.Head.Difficulty, () => SLLaunch.RequestReplay(r, chart));
+			return null;
+		}
+
+		/// <summary>Downloads what the editor loads synchronously, then opens it (SLLaunch.OpenEditor). Returns an error or null.</summary>
+		public string OpenEditor(SLCharts.Entry chart, int musicId, string difficulty, int vocalId)
+		{
+			if (launcher.Busy) return "正在忙，稍后再试";
+			int song = chart?.MusicId ?? musicId;
+			int vocal = SLCharts.ValidVocal(song, chart?.VocalId ?? vocalId);
+			launcher.Run("打开编辑器", false, async ct =>
+			{
+				await SLLaunch.PrepareEditorAsync(song, vocal, (s, _) => launcher.Status = s, ct);
+				SLLaunch.OpenEditor(chart, musicId, difficulty, vocalId);
+			}).Forget();
+			return null;
+		}
+
+		// ------------------------------------------------------------------ 约稿谱面 (official creators)
+
+		private void DrawCreatorList(Rect view, float width)
+		{
+			List<MasterCustomMusicScoreOfficialCreator> all = Creators;
+			if (all.Count == 0)
+			{
+				G.Text(view, ready ? "游戏数据里没有约稿谱面" : "同步完成后显示", 13, G.TextFaint, false, TextAnchor.MiddleCenter);
+				return;
+			}
+			width = Mathf.Min(G.BeginScroll(12, view, ref chartScroll, all.Count * ChartRowHeight), width);
+			int first = Mathf.Max(0, Mathf.FloorToInt(chartScroll.y / ChartRowHeight));
+			int lastRow = Mathf.Min(all.Count - 1, Mathf.CeilToInt((chartScroll.y + view.height) / ChartRowHeight));
+			for (int i = first; i <= lastRow; i++)
+			{
+				MasterCustomMusicScoreOfficialCreator c = all[i];
+				bool on = c.id == creatorId;
+				Rect row = new Rect(0f, i * ChartRowHeight, width, ChartRowHeight - 4f);
+				if (G.ListRow(row, on, 0x6D00 + c.id) && !on) creatorId = c.id;
+				if (Event.current.type != EventType.Repaint) continue;
+				string lv = DifficultyShort(c.Difficulty) + " " + c.playLevel;
+				float lvWidth = G.Measure(lv, 12, false, ReSekaiFont.Mono) + 8f;
+				G.Line(new Rect(row.x + 14f, row.y + 6f, row.width - 36f - lvWidth, 24f), c.title, 14, G.TextColor, on);
+				G.Text(new Rect(row.xMax - 14f - lvWidth, row.y + 6f, lvWidth, 24f), lv, 12, DifficultyColor(c.Difficulty), true, TextAnchor.MiddleRight, false, ReSekaiFont.Mono);
+				string song = Master.GetMasterMusicAll(c.musicId)?.music?.title ?? ("#" + c.musicId);
+				G.Line(new Rect(row.x + 14f, row.y + 30f, row.width - 28f, 18f), Author(c) + " · " + song, 12, G.TextFaint);
+			}
+			G.EndScroll();
+		}
+
+		private static string DifficultyShort(MusicDifficulty d) => d == MusicDifficulty.none ? "?" : d.ToString().Substring(0, 3).ToUpperInvariant();
+
+		private static string Author(MasterCustomMusicScoreOfficialCreator c)
+		{
+			return CP.SingletonMonoBehaviour<MasterDataManager>.Instance.GetMasterCustomMusicScoreOfficialCreatorProfile(c.customMusicScoreOfficialCreatorProfileId)?.name ?? "官方";
+		}
+
+		private static SLCharts.Entry InLibrary(MasterCustomMusicScoreOfficialCreator c)
+		{
+			return SLCharts.All.FirstOrDefault(e => e.Source == "creator:" + c.scoreId);
+		}
+
+		private float DrawCreatorDetailBody(G.Column col, MasterCustomMusicScoreOfficialCreator c)
+		{
+			Heading(col.Take(24f, 10f), "约稿谱面", Author(c));
+			string song = Master.GetMasterMusicAll(c.musicId)?.music?.title ?? ("#" + c.musicId);
+			G.Line(col.Take(20f, 4f), $"{song} · {DifficultyLabel(c.Difficulty)} {c.playLevel}", 13, G.TextColor);
+			G.Line(col.Take(20f, 12f), $"发布 {DateTimeOffset.FromUnixTimeMilliseconds(c.publishedStartAt).LocalDateTime:yyyy-MM-dd} · 谱面 {c.scoreId}", 12, G.TextDim);
+			if (!string.IsNullOrEmpty(c.description))
+			{
+				float h = Mathf.Max(22f, G.Measure(c.description, 13) / Mathf.Max(1f, col.W) * 22f + 22f);
+				G.Text(col.Take(Mathf.Min(h, 160f), 14f), c.description, 13, G.TextDim, false, TextAnchor.UpperLeft, true);
+			}
+			SLCharts.Entry have = InLibrary(c);
+			Rect a = col.Take(44f, 18f);
+			if (have != null)
+			{
+				if (G.Button(a, "已在我的谱面：打开", ReSekaiIcon.ChevronRight, G.Look.Outline))
+				{
+					tab = Tab.Charts;
+					chartId = have.Id;
+				}
+			}
+			else
+			{
+				bool was = GUI.enabled;
+				GUI.enabled = was && ready && !launcher.Busy;
+				if (G.Button(a, "下载到我的谱面", ReSekaiIcon.Download, G.Look.Accent, false, "从游戏 CDN 下载这份谱面（游戏谱面编辑器的格式），之后可以游玩、编辑、导出"))
+				{
+					AddCreatorChart(c);
+				}
+				GUI.enabled = was;
+			}
+			return col.Y;
+		}
+
+		/// <summary>Downloads an official creator chart into the library. Returns an error message, or null when started.</summary>
+		public string AddCreatorChart(MasterCustomMusicScoreOfficialCreator c)
+		{
+			if (launcher.Busy) return "正在忙，稍后再试";
+			launcher.Run("下载约稿谱面", false, async ct =>
+			{
+				SLCharts.Entry e = await SLCharts.AddOfficialCreatorChartAsync(c, ct);
+				chartId = e.Id;
+				launcher.Status = "已下载：" + e.Title;
+			}).Forget();
+			return null;
+		}
+
+		/// <summary>The detail panel of the chart tabs: what the selected chart is, its actions, the live settings, play.</summary>
+		private void DrawChartsDetail(Rect rect)
+		{
+			G.Panel(rect);
+			SLCharts.Entry e = tab == Tab.Charts ? CurrentChart : null;
+			MasterCustomMusicScoreOfficialCreator c = tab == Tab.Creators ? CurrentCreator : null;
+			if (e == null && c == null)
+			{
+				G.Text(rect, tab == Tab.Charts ? "选择左边的谱面" : "选择左边的约稿谱面", 14, G.TextFaint, false, TextAnchor.MiddleCenter);
+				if (launcher.Busy) launcher.DrawBusy(new Rect(rect.x + 24f, rect.yMax - 108f, rect.width - 48f, 84f));
+				return;
+			}
+			bool compact = launcher.Compact || rect.height < 500f;
+			float pad = compact ? 14f : 32f;
+			float barHeight = e != null ? (compact ? 68f : 100f) : 0f;
+			Rect bar = new Rect(rect.x + pad, rect.yMax - barHeight, rect.width - pad * 2f, barHeight);
+			if (e != null)
+			{
+				G.Fill(new Rect(bar.x, bar.y, bar.width, 1f), G.Hairline);
+				Rect actions = compact ? new Rect(bar.x, bar.y + 10f, bar.width, 48f) : new Rect(bar.x, bar.y + 14f, bar.width, 72f);
+				if (!launcher.DrawBusy(actions)) DrawChartPlay(actions, e, compact);
+			}
+			else if (launcher.Busy)
+			{
+				launcher.DrawBusy(new Rect(rect.x + 24f, rect.yMax - 108f, rect.width - 48f, 84f));
+			}
+			bool was = GUI.enabled;
+			GUI.enabled = was && ready && !launcher.Busy;
+			float top = rect.y + (compact ? 12f : 22f);
+			Rect view = new Rect(rect.x + pad, top, rect.xMax - rect.x - pad - 8f, (e != null ? bar.y : rect.yMax - (launcher.Busy ? 120f : 12f)) - top);
+			float width = Mathf.Min(G.BeginScroll(21, view, ref detailScroll, detailHeight), rect.width - pad * 2f);
+			if (width >= 640f && e != null)
+			{
+				float leftWidth = Mathf.Round((width - 28f) * 0.5f);
+				float a = DrawChartDetailBody(new G.Column(0f, 0f, leftWidth), e);
+				float b = DrawSettings(new G.Column(leftWidth + 28f, 0f, width - leftWidth - 28f));
+				detailHeight = Mathf.Max(a, b) + 16f;
+			}
+			else
+			{
+				float a = e != null ? DrawChartDetailBody(new G.Column(0f, 0f, width), e) : DrawCreatorDetailBody(new G.Column(0f, 0f, width), c);
+				detailHeight = (e != null ? DrawSettings(new G.Column(0f, a + 22f, width)) : a) + 16f;
+			}
+			G.EndScroll();
+			GUI.enabled = was;
+		}
+
+		/// <summary>Under the difficulty of a song: open the game's editor on it.</summary>
+		private void DrawEditorEntry(ref G.Column col, MasterMusicAll music)
+		{
+			Rect r = col.Take(40f, 16f);
+			float w = (r.width - 8f) / 2f;
+			bool was = GUI.enabled;
+			GUI.enabled = was && ready && !launcher.Busy && music.ExistDifficulty(difficulty);
+			if (G.Button(new Rect(r.x, r.y, w, r.height), "改编这个难度", ReSekaiIcon.Pencil, G.Look.Line, false, "用游戏的谱面编辑器打开这个难度的官方谱面，保存成自己的谱面"))
+			{
+				OpenEditor(null, music.id, difficulty.ToString(), vocalId);
+			}
+			GUI.enabled = was && ready && !launcher.Busy;
+			if (G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "新建空白谱面", ReSekaiIcon.Plus, G.Look.Line, false, "用这首歌的官方节拍新建一份空谱面"))
+			{
+				OpenEditor(null, music.id, "none", vocalId);
+			}
+			GUI.enabled = was;
+		}
+	}
+}
