@@ -52,12 +52,13 @@ namespace ReSekai
 
 	/// <summary>
 	/// Account-free start shared by the ReSekai apps:
-	/// 1. versions/current_version.json from the master data repo (mirrors as fallback);
+	/// 1. versions/current_version.json from the chosen master data source (the other ones as fallback);
 	/// 2. the bundle manifest: on the official route the app info (game-version), a signed CloudFront cookie and the
 	///    encrypted manifest, each kept on disk (manifest per asset version and hash, app info per app version, cookie
 	///    for 3 hours), so a start with no new version asks nothing of the game's servers; with the mirror its index;
 	/// 3. the master tables, as JSON, in parallel with 2; a new data version only downloads the tables that changed
-	///    (the previous version's ETags are sent along, an unchanged table is copied from its folder).
+	///    (the previous version's ETags or dates are sent along, an unchanged table is copied from its folder); when the
+	///    source fails on them, the next source that has the same data version takes over.
 	/// </summary>
 	public static class ReSekaiSync
 	{
@@ -92,8 +93,14 @@ namespace ReSekai
 		/// <summary>ETags of the master tables of a version ("table\tETag" lines), for the next version's download.</summary>
 		private const string EtagFile = "_etag.txt";
 
+		/// <summary>The same for sources without ETags: "table\tsource\tLast-Modified" lines (a date only holds at its own source).</summary>
+		private const string ModifiedFile = "_modified.txt";
+
 		/// <summary>Master table requests at once.</summary>
 		private const int MasterWorkers = 16;
+
+		/// <summary>Time limit of one master table, seconds.</summary>
+		private const int TableTimeout = 60;
 
 		/// <summary>On the page the master folder keeps the packed tables instead of the JSON files.</summary>
 		private const string PagePack = "_master.msgpack";
@@ -181,7 +188,7 @@ namespace ReSekai
 			try
 			{
 				onStatus?.Invoke("1/3 获取版本信息…");
-				(VersionInfo info, string baseUrl) = await FetchVersionInfoAsync(onStatus, ct);
+				(VersionInfo info, List<string> sources) = await FetchVersionInfoAsync(onStatus, ct);
 				report.Append($"versions {total.ElapsedMilliseconds} ms");
 				global::Sekai.EnvironmentConfig.ClientVersionAPI = info.appVersion;
 				global::Sekai.EnvironmentConfig.ClientAppHash = info.appHash;
@@ -199,7 +206,7 @@ namespace ReSekai
 				void Show() => onStatus?.Invoke("2/3 " + string.Join("　", new[] { bundleStatus, masterStatus }.Where(s => s.Length > 0)));
 				using (var linked = CancellationTokenSource.CreateLinkedTokenSource(ct))
 				{
-					UniTask<string> master = DownloadMasterAsync(app, baseUrl, dir, text => { masterStatus = text; Show(); }, linked.Token).Preserve();
+					UniTask<string> master = DownloadMasterAsync(app, info.dataVersion, sources, dir, text => { masterStatus = text; Show(); }, linked.Token).Preserve();
 					string bundles;
 					try
 					{
@@ -259,15 +266,12 @@ namespace ReSekai
 			}
 		}
 
-		private static async UniTask<(VersionInfo, string)> FetchVersionInfoAsync(Action<string> onStatus, CancellationToken ct)
+		/// <summary>The versions, and the sources to take the tables from: the one that answered, then the ones not tried yet.</summary>
+		private static async UniTask<(VersionInfo, List<string>)> FetchVersionInfoAsync(Action<string> onStatus, CancellationToken ct)
 		{
 			string configured = global::Sekai.EnvironmentConfig.MasterDataBaseUrl;
 			var candidates = new List<string> { configured };
-			string[] known =
-			{
-				global::Sekai.EnvironmentConfig.DEFAULT_MASTER_DATA_BASE_URL, global::Sekai.EnvironmentConfig.MIRROR_GHFAST_MASTER_DATA_BASE_URL,
-				global::Sekai.EnvironmentConfig.MIRROR_GHPROXY_MASTER_DATA_BASE_URL
-			};
+			string[] known = global::Sekai.EnvironmentConfig.MasterDataSourceUrls;
 			if (known.Contains(configured))
 			{
 				candidates.AddRange(known.Where(k => k != configured));
@@ -281,13 +285,7 @@ namespace ReSekai
 					{
 						onStatus?.Invoke($"1/3 换用镜像 {i}/{candidates.Count - 1}…");
 					}
-					string json = Encoding.UTF8.GetString(await GetBytesAsync(candidates[i] + "versions/current_version.json", ct, 12));
-					VersionInfo info = JsonConvert.DeserializeObject<VersionInfo>(json);
-					if (info == null || string.IsNullOrEmpty(info.appVersion) || string.IsNullOrEmpty(info.assetVersion) || string.IsNullOrEmpty(info.dataVersion))
-					{
-						throw new Exception("版本信息格式不对");
-					}
-					return (info, candidates[i]);
+					return (await GetVersionInfoAsync(candidates[i], ct), candidates.Skip(i).ToList());
 				}
 				catch (Exception ex) when (!(ex is OperationCanceledException))
 				{
@@ -295,6 +293,17 @@ namespace ReSekai
 				}
 			}
 			throw last ?? new Exception("没有可用的主数据源");
+		}
+
+		private static async UniTask<VersionInfo> GetVersionInfoAsync(string baseUrl, CancellationToken ct)
+		{
+			string json = Encoding.UTF8.GetString(await GetBytesAsync(baseUrl + "versions/current_version.json", ct, 12));
+			VersionInfo info = JsonConvert.DeserializeObject<VersionInfo>(json);
+			if (info == null || string.IsNullOrEmpty(info.appVersion) || string.IsNullOrEmpty(info.assetVersion) || string.IsNullOrEmpty(info.dataVersion))
+			{
+				throw new Exception("版本信息格式不对");
+			}
+			return info;
 		}
 
 		// ------------------------------------------------------------------ bundle manifest
@@ -615,10 +624,12 @@ namespace ReSekai
 		}
 
 		/// <summary>
-		/// The tables of a version that are not in its folder yet. Each download sends the ETag the same table had in the
-		/// newest other version folder; unchanged tables (304) are copied from there. Returns a line for the log.
+		/// The tables of a version that are not in its folder yet. Each download sends the ETag (or date) the same table had
+		/// in the newest other version folder; unchanged tables (304) are copied from there. The tables come from the first
+		/// of <paramref name="sources"/>; when one fails three times there, or takes the whole time limit, the rest come
+		/// from the next source. Returns a line for the log.
 		/// </summary>
-		private static async UniTask<string> DownloadMasterAsync(ReSekaiSyncApp app, string baseUrl, string dir, Action<string> onStatus, CancellationToken ct)
+		private static async UniTask<string> DownloadMasterAsync(ReSekaiSyncApp app, string dataVersion, List<string> sources, string dir, Action<string> onStatus, CancellationToken ct)
 		{
 			var watch = Stopwatch.StartNew();
 			Directory.CreateDirectory(dir);
@@ -635,12 +646,49 @@ namespace ReSekai
 				return "0 tables to fetch";
 			}
 			string previous = PreviousMasterDir(dir);
-			Dictionary<string, string> oldTags = previous != null ? ReadEtags(previous) : new Dictionary<string, string>();
+			Dictionary<string, string> oldTags = previous != null ? ReadTags(previous, EtagFile) : new Dictionary<string, string>();
+			Dictionary<string, string> oldDates = previous != null ? ReadTags(previous, ModifiedFile) : new Dictionary<string, string>();
 			var newTags = new Dictionary<string, string>();
+			var newDates = new Dictionary<string, string>();
+			string baseUrl = sources[0];
+			int nextSource = 1;
+			bool switching = false;
 			int done = 0, reused = 0, fetched = 0;
 			long fetchedBytes = 0;
 			var queue = new Queue<string>(todo);
 			onStatus($"主数据 0/{todo.Count}");
+
+			// All workers go on together at the next source; it must have this data version. False when there is none left.
+			async UniTask<bool> NextSource(string failed)
+			{
+				await UniTask.WaitWhile(() => switching, cancellationToken: ct);
+				if (baseUrl != failed) return true;
+				switching = true;
+				try
+				{
+					while (nextSource < sources.Count)
+					{
+						string candidate = sources[nextSource++];
+						onStatus($"主数据换用 {new Uri(candidate).Host}…");
+						try
+						{
+							if ((await GetVersionInfoAsync(candidate, ct)).dataVersion != dataVersion) continue;
+						}
+						catch (Exception) when (!ct.IsCancellationRequested)
+						{
+							continue;
+						}
+						Debug.LogWarning($"[{app.Tag}] master data: {failed} failed, going on with {candidate}");
+						baseUrl = candidate;
+						return true;
+					}
+					return false;
+				}
+				finally
+				{
+					switching = false;
+				}
+			}
 
 			async UniTask Worker()
 			{
@@ -650,12 +698,20 @@ namespace ReSekai
 					string table = queue.Dequeue();
 					string target = Path.Combine(dir, table + ".json");
 					string oldFile = previous != null ? Path.Combine(previous, table + ".json") : null;
-					string etag = oldFile != null && oldTags.TryGetValue(table, out string t) && File.Exists(oldFile) ? t : null;
+					if (oldFile != null && !File.Exists(oldFile)) oldFile = null;
 					for (int attempt = 1; ; attempt++)
 					{
+						string from = baseUrl;
+						string etag = null, date = null, since = null;
+						if (oldFile != null)
+						{
+							oldTags.TryGetValue(table, out etag);
+							if (oldDates.TryGetValue(table, out date) && date.StartsWith(from + "\t", StringComparison.Ordinal)) since = date.Substring(from.Length + 1);
+						}
+						var asked = Stopwatch.StartNew();
 						try
 						{
-							(long code, byte[] data, string tag) = await GetTableAsync(baseUrl + "master/" + table + ".json", etag, ct);
+							(long code, byte[] data, string tag, string modified) = await GetTableAsync(from + "master/" + table + ".json", etag, since, ct);
 							if (code == 304)
 							{
 								try
@@ -665,10 +721,11 @@ namespace ReSekai
 								catch (IOException)
 								{
 									// The old folder went meanwhile (another app's cleanup): download it after all.
-									etag = null;
+									oldFile = null;
 									continue;
 								}
-								lock (newTags) newTags[table] = etag;
+								if (etag != null) lock (newTags) newTags[table] = etag;
+								if (date != null) lock (newDates) newDates[table] = date;
 								reused++;
 							}
 							else if (code == 404)
@@ -680,14 +737,18 @@ namespace ReSekai
 								// Shared by all apps; another one may store the same table meanwhile.
 								ReSekaiCache.WriteAllBytes(target, data);
 								if (!string.IsNullOrEmpty(tag)) lock (newTags) newTags[table] = tag;
+								else if (!string.IsNullOrEmpty(modified)) lock (newDates) newDates[table] = from + "\t" + modified;
 								fetched++;
 								fetchedBytes += data.Length;
 							}
 							break;
 						}
-						catch (Exception) when (!ct.IsCancellationRequested && attempt < 3)
+						catch (Exception ex) when (!ct.IsCancellationRequested)
 						{
-							await UniTask.Delay(1000 * attempt, DelayType.Realtime, cancellationToken: ct);
+							bool slow = asked.Elapsed.TotalSeconds > TableTimeout - 5;
+							if (ex is HttpStatusException && (slow || attempt >= 3) && await NextSource(from)) attempt = 0;
+							else if (attempt >= 3) throw;
+							else await UniTask.Delay(1000 * attempt, DelayType.Realtime, cancellationToken: ct);
 						}
 					}
 					done++;
@@ -703,13 +764,14 @@ namespace ReSekai
 			finally
 			{
 				// What finished stays useful even when the rest failed.
-				SaveEtags(dir, newTags);
+				SaveTags(dir, EtagFile, newTags);
+				SaveTags(dir, ModifiedFile, newDates);
 			}
 			ReSekaiCache.WriteAllBytes(absentList, Encoding.UTF8.GetBytes(string.Join("\n", absent)), replace: true);
 			return $"{fetched} tables fetched ({fetchedBytes >> 20} MB), {reused} unchanged copied from {(previous != null ? Path.GetFileName(previous) : "-")}, {watch.ElapsedMilliseconds} ms";
 		}
 
-		/// <summary>The newest other version folder that has ETags (null if none).</summary>
+		/// <summary>The newest other version folder that has ETags or dates (null if none).</summary>
 		private static string PreviousMasterDir(string dir)
 		{
 			try
@@ -717,7 +779,8 @@ namespace ReSekai
 				string parent = Path.GetDirectoryName(dir);
 				string full = Path.GetFullPath(dir).TrimEnd('/', '\\');
 				return new DirectoryInfo(parent).GetDirectories()
-					.Where(d => !string.Equals(d.FullName.TrimEnd('/', '\\'), full, StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(d.FullName, EtagFile)))
+					.Where(d => !string.Equals(d.FullName.TrimEnd('/', '\\'), full, StringComparison.OrdinalIgnoreCase)
+						&& (File.Exists(Path.Combine(d.FullName, EtagFile)) || File.Exists(Path.Combine(d.FullName, ModifiedFile))))
 					.OrderByDescending(d => d.LastWriteTimeUtc)
 					.Select(d => d.FullName)
 					.FirstOrDefault();
@@ -728,12 +791,12 @@ namespace ReSekai
 			}
 		}
 
-		private static Dictionary<string, string> ReadEtags(string dir)
+		private static Dictionary<string, string> ReadTags(string dir, string file)
 		{
 			var tags = new Dictionary<string, string>();
 			try
 			{
-				string path = Path.Combine(dir, EtagFile);
+				string path = Path.Combine(dir, file);
 				if (!File.Exists(path)) return tags;
 				foreach (string line in File.ReadAllLines(path))
 				{
@@ -747,20 +810,20 @@ namespace ReSekai
 			return tags;
 		}
 
-		/// <summary>Adds to the folder's ETags (the other apps write theirs too; a lost line only costs one download).</summary>
-		private static void SaveEtags(string dir, Dictionary<string, string> tags)
+		/// <summary>Adds to the folder's ETags or dates (the other apps write theirs too; a lost line only costs one download).</summary>
+		private static void SaveTags(string dir, string file, Dictionary<string, string> tags)
 		{
 			if (tags.Count == 0) return;
 			try
 			{
-				Dictionary<string, string> all = ReadEtags(dir);
+				Dictionary<string, string> all = ReadTags(dir, file);
 				foreach (KeyValuePair<string, string> pair in tags) all[pair.Key] = pair.Value;
 				string text = string.Join("\n", all.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "\t" + p.Value));
-				ReSekaiCache.WriteAllBytes(Path.Combine(dir, EtagFile), Encoding.UTF8.GetBytes(text), replace: true);
+				ReSekaiCache.WriteAllBytes(Path.Combine(dir, file), Encoding.UTF8.GetBytes(text), replace: true);
 			}
 			catch (IOException ex)
 			{
-				Debug.LogWarning("[ReSekaiSync] master ETags not saved: " + ex.Message);
+				Debug.LogWarning("[ReSekaiSync] master " + file + " not saved: " + ex.Message);
 			}
 		}
 
@@ -779,15 +842,23 @@ namespace ReSekai
 			ReSekaiCache.Commit(temp, target);
 		}
 
-		/// <summary>One table: 200 with the data and its ETag, 304 when <paramref name="etag"/> still matches, or 404.</summary>
-		private static async UniTask<(long, byte[], string)> GetTableAsync(string url, string etag, CancellationToken ct)
+		/// <summary>
+		/// One table: 200 with the data, its ETag and its Last-Modified, 304 when <paramref name="etag"/> still matches or
+		/// it has not changed <paramref name="since"/>, or 404. The date is left out on the page: sending it makes the
+		/// browser ask first (CORS), and MoeSekai does not allow that header.
+		/// </summary>
+		private static async UniTask<(long, byte[], string, string)> GetTableAsync(string url, string etag, string since, CancellationToken ct)
 		{
 			using (UnityWebRequest req = UnityWebRequest.Get(url))
 			{
-				req.timeout = 60;
+				req.timeout = TableTimeout;
 				if (!string.IsNullOrEmpty(etag))
 				{
 					req.SetRequestHeader("If-None-Match", etag);
+				}
+				if (!string.IsNullOrEmpty(since))
+				{
+					req.SetRequestHeader("If-Modified-Since", since);
 				}
 				try
 				{
@@ -796,19 +867,19 @@ namespace ReSekai
 				catch (UnityWebRequestException)
 				{
 				}
-				if (req.responseCode == 304 && !string.IsNullOrEmpty(etag))
+				if (req.responseCode == 304 && !(string.IsNullOrEmpty(etag) && string.IsNullOrEmpty(since)))
 				{
-					return (304, null, etag);
+					return (304, null, null, null);
 				}
 				if (req.responseCode == 404)
 				{
-					return (404, null, null);
+					return (404, null, null, null);
 				}
 				if (req.result != UnityWebRequest.Result.Success)
 				{
 					throw new HttpStatusException(req.responseCode, $"{new Uri(url).Host} 返回 {req.responseCode} {req.error}");
 				}
-				return (req.responseCode, req.downloadHandler.data, req.GetResponseHeader("ETag"));
+				return (req.responseCode, req.downloadHandler.data, req.GetResponseHeader("ETag"), ReSekaiWeb.Active ? null : req.GetResponseHeader("Last-Modified"));
 			}
 		}
 

@@ -667,7 +667,7 @@ namespace ReSekai
 				urlInput = typed;
 				if (typed.Trim().Length > 0) host.SetMasterUrl(typed);
 			}
-			s.Note("连不上时会依次尝试另外两个；自己填写的地址不会被替换。下次同步时生效。");
+			s.Note("连不上时会依次尝试其他几个；自己填写的地址不会被替换。下次同步时生效。");
 			s.End();
 			GUI.enabled = was;
 		}

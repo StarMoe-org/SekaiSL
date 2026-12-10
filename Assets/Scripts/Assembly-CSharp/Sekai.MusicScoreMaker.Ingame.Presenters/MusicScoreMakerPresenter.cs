@@ -2176,8 +2176,9 @@ namespace Sekai.MusicScoreMaker.Ingame.Presenters
 			model.FillerSec = masterMusicAll.music.fillerSec;
 			model.AssetbundleName = vocal.assetbundleName;
 			string bundleName = global::Sekai.AssetBundleNames.GetLiveMusicName(vocal.assetbundleName);
-			global::Sekai.AssetManager.BundleElement bundleElement = await global::CP.SingletonMonoBehaviour<global::Sekai.AssetManager>.Instance.DownloadAssetBundleAsync(bundleName, showDLIndicator: true, cancellationTokenSource.Token);
-			if (bundleElement != null && bundleElement.LoadStatus == global::Sekai.AssetManager.BundleElementLoadStatus.Success)
+			bool own = global::Sekai.SLPlayer.SLSongs.IsOwn(musicId); // SekaiSL: an own song has no bundle
+			global::Sekai.AssetManager.BundleElement bundleElement = own ? null : await global::CP.SingletonMonoBehaviour<global::Sekai.AssetManager>.Instance.DownloadAssetBundleAsync(bundleName, showDLIndicator: true, cancellationTokenSource.Token);
+			if (own || (bundleElement != null && bundleElement.LoadStatus == global::Sekai.AssetManager.BundleElementLoadStatus.Success))
 			{
 				global::CP.SingletonMonoBehaviour<global::Sekai.SoundManager>.Instance.LoadSoundBundle(bundleName);
 				global::Sekai.SoundManager instance = global::CP.SingletonMonoBehaviour<global::Sekai.SoundManager>.Instance;
@@ -2197,14 +2198,14 @@ namespace Sekai.MusicScoreMaker.Ingame.Presenters
 				global::System.Threading.CancellationTokenSource cancellationTokenSource3 = cancellationTokenSource;
 				if (cancellationTokenSource3 != null && !cancellationTokenSource3.IsCancellationRequested)
 				{
-					global::CriWare.CriAtomEx.CueInfo cueInfo = global::CP.SingletonMonoBehaviour<global::Sekai.SoundManager>.Instance.GetCueInfos(vocal.assetbundleName).FirstOrDefault((global::CriWare.CriAtomEx.CueInfo x) =>
+					global::CriWare.CriAtomEx.CueInfo cueInfo = own ? default(global::CriWare.CriAtomEx.CueInfo) : global::CP.SingletonMonoBehaviour<global::Sekai.SoundManager>.Instance.GetCueInfos(vocal.assetbundleName).FirstOrDefault((global::CriWare.CriAtomEx.CueInfo x) =>
 					{
 						string assetbundleName = vocal.assetbundleName;
 						return x.name.Equals(assetbundleName);
 					});
 					global::Sekai.MusicScoreMaker.Ingame.Models.MusicScoreMakerModel model2 = _model;
 					int masterMusicSec = model2.MasterMusicSec;
-					model2.MusicLength = cueInfo.length;
+					model2.MusicLength = global::Sekai.SLPlayer.SLSongAudio.LengthMs(vocal.assetbundleName) ?? cueInfo.length;
 					model2.UpdateComboCountMinimum(masterMusicSec);
 					long focusTicks = _model.FocusTicks;
 					SetFocusTicks(focusTicks);
@@ -2235,6 +2236,10 @@ namespace Sekai.MusicScoreMaker.Ingame.Presenters
 
 		private global::Sekai.MusicScoreMaker.Ingame.Models.MusicScoreMakerData LoadMusicScoreMakerData(int musicId, string loadDifficulty, bool clearNotes)
 		{
+			if (global::Sekai.SLPlayer.SLSongs.IsOwn(musicId))
+			{
+				return global::Sekai.SLPlayer.SLSongs.BlankChart(musicId); // SekaiSL: an own song has no official chart
+			}
 			bool? flag = null;
 			global::Sekai.Live.MusicScore musicScore = global::Sekai.Live.MusicScoreFactory.CreateDifficultyOnly(musicId, loadDifficulty, isNeedComboNote: false, false);
 			global::Sekai.MusicScoreMaker.Ingame.Models.MusicScoreMakerData musicScoreMakerData;
@@ -8551,7 +8556,7 @@ namespace Sekai.MusicScoreMaker.Ingame.Presenters
 		{
 			int musicId = _model.MusicId;
 			global::Sekai.Live.EventBase[] array;
-			if (musicId <= 0)
+			if (musicId <= 0 || global::Sekai.SLPlayer.SLSongs.IsOwn(musicId))
 			{
 				array = null;
 			}

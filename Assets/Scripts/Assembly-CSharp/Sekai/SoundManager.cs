@@ -1427,6 +1427,10 @@ namespace Sekai
 
 		public bool LoadSoundBundle(string bundleName, bool unloadAssetLoader = true)
 		{
+			if (global::Sekai.SLPlayer.SLSongAudio.TryLoad(bundleName, out bool loaded))
+			{
+				return loaded; // SekaiSL: an own song
+			}
 			if (!workingBundleLockStatusMap.ContainsKey(bundleName))
 			{
 				AssetBundleLoader assetBundleLoader = global::CP.SingletonMonoBehaviour<global::Sekai.AssetManager>.Instance.LoadAssetBundle(bundleName);

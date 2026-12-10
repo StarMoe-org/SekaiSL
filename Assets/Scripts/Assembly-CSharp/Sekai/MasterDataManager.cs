@@ -1075,6 +1075,28 @@ namespace Sekai
 			return null;
 		}
 
+		/// <summary>SekaiSL: the player's own songs among the game's, in place of those put in before.</summary>
+		public void SLSetSongs(global::System.Collections.Generic.List<global::Sekai.MasterMusicAll> songs, global::System.Func<int, bool> isOwn)
+		{
+			if (cachedMaster?.musicAlls == null)
+			{
+				return;
+			}
+			foreach (int id in cachedMaster.musicAlls.Keys.Where(isOwn).ToList())
+			{
+				cachedMaster.musicAlls.Remove(id);
+				cachedMaster.musicVocals?.Remove(id); // an own song's one vocal has its number
+			}
+			foreach (MasterMusicAll song in songs)
+			{
+				cachedMaster.musicAlls[song.id] = song;
+				if (cachedMaster.musicVocals != null)
+				{
+					cachedMaster.musicVocals[song.id] = song.musicVocals[0];
+				}
+			}
+		}
+
 		[global::JetBrains.Annotations.CanBeNullAttribute]
 		public MasterMusicAll GetMasterMusicAll(int id)
 		{

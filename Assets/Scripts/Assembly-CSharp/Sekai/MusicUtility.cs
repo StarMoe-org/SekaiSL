@@ -953,6 +953,10 @@ namespace Sekai
 
 		public static string GetVocalInfoStr(MasterMusicVocalModel masterVocal, bool addVo = true)
 		{
+			if (global::Sekai.SLPlayer.SLSongs.IsOwn(masterVocal.MusicId))
+			{
+				return global::Sekai.SLPlayer.SLSongs.Find(masterVocal.MusicId)?.Singer ?? string.Empty; // SekaiSL: an own song's singer is a name only
+			}
 			global::System.Text.StringBuilder stringBuilder = new global::System.Text.StringBuilder();
 			foreach (MasterMusicVocalCharacterModel item in masterVocal.Characters.OrderBy((MasterMusicVocalCharacterModel x) => x.Seq))
 			{
@@ -2609,6 +2613,13 @@ namespace Sekai
 
 		public static MasterPlayLevelScore GetPlayLevelScore(MasterMusicAllModel musicAllModel, string liveType)
 		{
+			if (global::Sekai.SLPlayer.SLSongs.IsOwn(musicAllModel.Id))
+			{
+				// SekaiSL: an own song may have no EXPERT or MASTER, or no level.
+				int level = musicAllModel.MusicDifficulties.OrderBy((MasterMusicDifficultyModel x) => x.MusicDifficulty).FirstOrDefault((MasterMusicDifficultyModel x) => x.MusicDifficulty > MusicDifficulty.hard)?.PlayLevel ?? 0;
+				global::Sekai.MasterDataManager master = global::CP.SingletonMonoBehaviour<global::Sekai.MasterDataManager>.Instance;
+				return master.GetMasterPlayLevelScore(master.GetMasterPlayLevelScoreMap().ContainsKey(level) ? level : 26, liveType);
+			}
 			MasterMusicDifficultyModel masterMusicDifficultyModel = musicAllModel.MusicDifficulties.OrderBy((MasterMusicDifficultyModel x) => x.MusicDifficulty).First((MasterMusicDifficultyModel x) => x.MusicDifficulty > MusicDifficulty.hard);
 			return global::CP.SingletonMonoBehaviour<global::Sekai.MasterDataManager>.Instance.GetMasterPlayLevelScore(masterMusicDifficultyModel.PlayLevel, liveType);
 		}

@@ -6002,6 +6002,10 @@ namespace MessagePack.Resolvers
 					1709
 				},
 				{
+					typeof(global::Sekai.MusicScoreMaker.Ingame.Models.MusicScoreMakerSettingData),
+					1711
+				},
+				{
 					typeof(global::Sekai.ApiData.MasterMysekaiSiteBulkHarvest),
 					1712
 				},
@@ -10357,6 +10361,7 @@ namespace MessagePack.Resolvers
 						1714 => new global::MessagePack.Formatters.Sekai.StoryFavorite.FriendStoryFavoriteStatusFormatter(), 
 						1713 => new global::MessagePack.Formatters.Sekai.ApiData.MasterCostume3dModelNotAvailablePatternFormatter(), 
 						1712 => new global::MessagePack.Formatters.Sekai.ApiData.MasterMysekaiSiteBulkHarvestFormatter(), 
+						1711 => new global::MessagePack.Formatters.Sekai.MusicScoreMaker.Ingame.Models.MusicScoreMakerSettingDataFormatter(), 
 						1709 => new global::MessagePack.Formatters.Sekai.ApiData.MasterMysekaiCharacterTalkTweetHousingRoomSiteEntryFormatter(), 
 						1708 => new global::MessagePack.Formatters.Sekai.ApiData.UserMysekaiSiteHousingPresetSlotNameSaveRequestFormatter(), 
 						1707 => new global::MessagePack.Formatters.Sekai.ApiData.UserMysekaiSiteHousingPresetSlotNameRequestFormatter(), 

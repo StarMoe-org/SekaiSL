@@ -22,3 +22,14 @@ Project Sekai 的 Solo Live 模拟，来自 ReSekai 的剪裁。
 - `Tools: MetaMiku / ReSekai`
 
 Fork 版本可在其后自行添加声明，例如 `Tools: MetaMiku / ReSekai / SekaiSL / <Fork 名称>`。
+
+## 感谢
+
+| 项目 | 用到的内容 |
+| --- | --- |
+| [UniPjsk](https://www.unipjsk.com/) | 工程文件（`.sekai`）格式 |
+| [OpenSekai](https://github.com/cubeww/OpenSekai) | 歌曲包（`.zip`）格式 |
+| [Moesekai](https://pjsk.moe/) | 主数据、歌曲译名 |
+| [Haruki](https://github.com/Team-Haruki) | 歌曲别名 |
+| [Sonolus](https://sonolus.com/) | USC 谱面格式 |
+| [MikuMikuWorld](https://github.com/crash5band/MikuMikuWorld) | SUS、USC 谱面格式 |

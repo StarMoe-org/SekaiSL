@@ -30,6 +30,9 @@ namespace Sekai.SLPlayer
 		private string chartId;
 		private int creatorId;
 		private Vector2 chartScroll;
+
+		/// <summary>Scroll 我的谱面 to the picked chart when it is drawn next: back from playing or editing it.</summary>
+		private bool locateChart;
 		private string renameText;
 		private string renameFor;
 		private string deleteArmed;
@@ -47,6 +50,7 @@ namespace Sekai.SLPlayer
 		public void RemoteShowCharts(bool creators, string chart = null, int creator = 0)
 		{
 			tab = creators ? Tab.Creators : Tab.Charts;
+			settingsOpen = filterOpen = false;
 			deleteArmed = null;
 			if (chart != null) chartId = chart;
 			if (creator != 0) creatorId = creator;
@@ -101,8 +105,13 @@ namespace Sekai.SLPlayer
 			List<SLCharts.Entry> all = SLCharts.All;
 			if (all.Count == 0)
 			{
-				G.Text(view, "还没有谱面：在歌曲页用「改编」或「新建」打开编辑器，或导入文件", 13, G.TextFaint, false, TextAnchor.MiddleCenter);
+				G.Text(view, "还没有谱面：在歌曲页用「改编」或「新建」打开编辑器，\n或导入谱面、歌曲包，或新建一首自己的歌", 13, G.TextFaint, false, TextAnchor.MiddleCenter);
 				return;
+			}
+			if (locateChart)
+			{
+				locateChart = false;
+				ScrollTo(ref chartScroll, all.FindIndex(e => e.Id == chartId), all.Count, ChartRowHeight, view.height);
 			}
 			width = Mathf.Min(G.BeginScroll(11, view, ref chartScroll, all.Count * ChartRowHeight), width);
 			for (int i = 0; i < all.Count; i++)
@@ -132,12 +141,14 @@ namespace Sekai.SLPlayer
 		private void DrawChartListActions(Rect r)
 		{
 			// Android has no folder to open (imports come through the system picker): the import button takes the row.
-			float w = SLAndroidFiles.Active ? r.width : (r.width - 8f) / 2f;
-			if (G.Button(new Rect(r.x, r.y, w, r.height), "导入", ReSekaiIcon.Download, G.Look.Panel, false, "导入谱面编辑器的 JSON、游戏服务器格式（gzip+base64）、SUS 或 USC（SUS、USC 对应歌曲页里选中的歌和难度）"))
+			int n = SLAndroidFiles.Active ? 2 : 3;
+			float w = (r.width - 8f * (n - 1)) / n;
+			if (G.Button(new Rect(r.x, r.y, w, r.height), "导入", ReSekaiIcon.Download, G.Look.Panel, false, "谱面：JSON、游戏服务器格式、SUS、USC\n带歌曲的包：OpenSekai 的 zip、UniPjsk 的 sekai"))
 			{
 				ImportChart();
 			}
-			if (!SLAndroidFiles.Active && G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "文件夹", ReSekaiIcon.Folder, G.Look.Panel, false, "打开谱面所在的文件夹"))
+			if (G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "新歌曲", ReSekaiIcon.Plus, G.Look.Panel, false, "用自己的音频和封面新建一首歌，再给它做谱面")) OpenSongForm(null);
+			if (!SLAndroidFiles.Active && G.Button(new Rect(r.x + (w + 8f) * 2f, r.y, w, r.height), "文件夹", ReSekaiIcon.Folder, G.Look.Panel, false, "打开谱面所在的文件夹"))
 			{
 				SLFileDialog.OpenFolder(SLFileDialog.Supported ? SLCharts.Root : SLCharts.Inbox);
 			}
@@ -174,14 +185,7 @@ namespace Sekai.SLPlayer
 						launcher.Status = "读不到这个文件：" + picked.Substring(1);
 						return;
 					}
-					try
-					{
-						await ImportFile(picked, song, diff, ct);
-					}
-					finally
-					{
-						System.IO.File.Delete(picked);
-					}
+					await ImportFile(picked, 0, diff, true, ct);
 					return;
 				}
 				if (path == null)
@@ -190,22 +194,36 @@ namespace Sekai.SLPlayer
 					SelectNewest();
 					return;
 				}
-				await ImportFile(path, song, diff, ct);
+				await ImportFile(path, 0, diff, false, ct);
 			}).Forget();
 		}
 
-		private async UniTask ImportFile(string path, int song, string diff, System.Threading.CancellationToken ct)
+		/// <summary>Imports a file; one that does not say its song (<paramref name="song"/> 0) opens the song picker first.</summary>
+		private async UniTask ImportFile(string path, int song, string diff, bool temporary, System.Threading.CancellationToken ct)
 		{
+			bool keep = false;
 			try
 			{
 				var warnings = new List<string>();
-				SLCharts.Entry entry = await SLCharts.ImportAsync(path, song, ct, warnings, diff);
+				SLCharts.Entry entry = await SLCharts.ImportAsync(path, song, ct, warnings, diff, text => launcher.Status = text);
+				tab = Tab.Charts;
 				chartId = entry.Id;
+				locateChart = true;
 				launcher.Status = "已导入：" + entry.Title + (warnings.Count > 0 ? "（" + string.Join("；", warnings.Take(3)) + "）" : string.Empty);
 			}
 			catch (SLCharts.ImportException ex)
 			{
 				launcher.Status = ex.Message;
+			}
+			catch (SLCharts.NeedSongException ex)
+			{
+				keep = true;
+				launcher.Status = ex.Message + "：选一首";
+				OpenSongPick(path, ex.Message, temporary);
+			}
+			finally
+			{
+				if (temporary && !keep) System.IO.File.Delete(path);
 			}
 		}
 
@@ -236,14 +254,15 @@ namespace Sekai.SLPlayer
 			}
 			GUI.enabled = was;
 			string song = music?.music?.title ?? ("#" + e.MusicId);
-			G.Line(col.Take(20f, 4f), $"{song} · 基于 {DifficultyLabel(CP.TextUtility.StringToEnum(e.Difficulty, MusicDifficulty.none))} · 物量 {e.NoteCount}", 13, G.TextColor);
+			G.Line(col.Take(20f, 4f), $"物量 {e.NoteCount} · {song}", 13, G.TextColor);
 			SLRecords.Record best = SLRecords.Get(SLRecords.ChartKey(e.Id));
 			string bestLine = best == null ? "还没有成绩" : $"最高 {best.Score:N0} · 最大连击 {best.MaxCombo}" + (best.AllPerfect ? " · ALL PERFECT" : best.FullCombo ? " · FULL COMBO" : string.Empty);
 			G.Line(col.Take(20f, 16f), $"改于 {DateTimeOffset.FromUnixTimeMilliseconds(e.UpdatedAt).LocalDateTime:yyyy-MM-dd HH:mm} · " + bestLine, 12, G.TextDim);
 			if (last != null && last.ChartId == e.Id) DrawLast(ref col);
+			DrawChartInfo(ref col, e);
 
 			Heading(col.Take(24f, 10f), "操作", null);
-			Rect a = col.Take(44f, 8f);
+			Rect a = col.Take(44f, 18f);
 			float w = (a.width - 16f) / 3f;
 			if (G.Button(new Rect(a.x, a.y, w, a.height), "编辑", ReSekaiIcon.Pencil, G.Look.Outline, false, "用游戏的谱面编辑器打开"))
 			{
@@ -270,22 +289,28 @@ namespace Sekai.SLPlayer
 					return col.Y;
 				}
 			}
-			Heading(col.Take(24f, 10f), "导出", "前两种是游戏编辑器自己的格式；SUS、USC 给其他谱面工具用");
-			string[] labels = { "JSON", "服务器格式", "SUS", "USC" };
+			bool own = SLSongs.IsOwn(e.MusicId);
+			Heading(col.Take(24f, 10f), "导出", own ? "歌曲包带音频和封面，发给别人就能玩" : "只有谱面，不带游戏的音频和封面");
+			string[] labels = { "JSON", "服务器格式", "SUS", "USC", "歌曲包（zip）", "UniPjsk（sekai）" };
 			string[] tips =
 			{
 				"游戏谱面编辑器的 JSON（MusicScoreMakerData），导入回来完全一样",
 				"同一份 JSON，按游戏服务器存放的方式 gzip 再 base64",
 				"游戏自己的谱面格式，游戏的解析器读回来是同一份谱面",
-				"社区谱面格式（Sonolus、MikuMikuWorld 等）"
+				"社区谱面格式（Sonolus、MikuMikuWorld 等）",
+				own ? "OpenSekai 的歌曲包：谱面、音频、封面和歌曲信息，OpenSekai、UniPjsk 和 SekaiSL 都能导入" : "歌曲包要带音频，只有自制的歌能导出",
+				own ? "UniPjsk 的工程文件，谱面、音频、封面都在里面" : "UniPjsk 的工程文件（不带音频，要在 UniPjsk 里自己加）"
 			};
-			for (int row = 0; row < 2; row++)
+			// What has the whole song in it first, where there is one.
+			int[] order = own ? new[] { 4, 5, 0, 1, 2, 3 } : new[] { 0, 1, 2, 3, 5 };
+			for (int row = 0; row < 3; row++)
 			{
-				Rect b = col.Take(44f, row == 1 ? 18f : 8f);
+				Rect b = col.Take(44f, row == 2 ? 18f : 8f);
 				float w2 = (b.width - 8f) / 2f;
 				for (int k = 0; k < 2; k++)
 				{
-					int f = row * 2 + k;
+					if (row * 2 + k >= order.Length) break;
+					int f = order[row * 2 + k];
 					if (G.Button(new Rect(b.x + k * (w2 + 8f), b.y, w2, b.height), labels[f], ReSekaiIcon.Upload, G.Look.Panel, false, tips[f]))
 					{
 						ExportChart(e, (SLCharts.Format)f);
@@ -316,7 +341,10 @@ namespace Sekai.SLPlayer
 			{
 				try
 				{
-					path = SLAndroidFiles.Publish(path, SLAndroidFiles.ExportFolder, SLAndroidFiles.Mime(format));
+					// A pack is there to be sent to someone: the system's share sheet opens with it.
+					bool share = format == SLCharts.Format.Zip || format == SLCharts.Format.Sekai;
+					path = share ? SLAndroidFiles.Share(path, SLAndroidFiles.ExportFolder, SLAndroidFiles.Mime(format), "分享歌曲包")
+						: SLAndroidFiles.Publish(path, SLAndroidFiles.ExportFolder, SLAndroidFiles.Mime(format));
 				}
 				catch (Exception ex)
 				{
@@ -386,6 +414,7 @@ namespace Sekai.SLPlayer
 			launcher.Run("准备演奏", false, async ct =>
 			{
 				await SLLaunch.PrepareLiveAsync(song, vocal, diff, (s, _) => launcher.Status = s, ct);
+				await SLCdn.DownloadsDoneAsync(ct);
 				start();
 			}).Forget();
 		}
@@ -411,6 +440,7 @@ namespace Sekai.SLPlayer
 			launcher.Run("打开编辑器", false, async ct =>
 			{
 				await SLLaunch.PrepareEditorAsync(song, vocal, (s, _) => launcher.Status = s, ct);
+				await SLCdn.DownloadsDoneAsync(ct);
 				SLLaunch.OpenEditor(chart, musicId, difficulty, vocalId);
 			}).Forget();
 			return null;
@@ -540,13 +570,20 @@ namespace Sekai.SLPlayer
 			{
 				float leftWidth = Mathf.Round((width - 28f) * 0.5f);
 				float a = DrawChartDetailBody(new G.Column(0f, 0f, leftWidth), e);
-				float b = DrawSettings(new G.Column(leftWidth + 28f, 0f, width - leftWidth - 28f));
-				detailHeight = Mathf.Max(a, b) + 16f;
+				var side = new G.Column(leftWidth + 28f, 0f, width - leftWidth - 28f);
+				DrawQuickSettings(ref side);
+				detailHeight = Mathf.Max(a, side.Y) + 16f;
 			}
 			else
 			{
 				float a = e != null ? DrawChartDetailBody(new G.Column(0f, 0f, width), e) : DrawCreatorDetailBody(new G.Column(0f, 0f, width), c);
-				detailHeight = (e != null ? DrawSettings(new G.Column(0f, a + 22f, width)) : a) + 16f;
+				var rest = new G.Column(0f, a, width);
+				if (e != null)
+				{
+					rest.Space(22f);
+					DrawQuickSettings(ref rest);
+				}
+				detailHeight = rest.Y + 16f;
 			}
 			G.EndScroll();
 			GUI.enabled = was;
@@ -555,6 +592,11 @@ namespace Sekai.SLPlayer
 		/// <summary>Under the difficulty of a song: open the game's editor on it.</summary>
 		private void DrawEditorEntry(ref G.Column col, MasterMusicAll music)
 		{
+			if (SLSongs.Find(music.id) is SLSong own)
+			{
+				DrawOwnSongEntry(ref col, own);
+				return;
+			}
 			Rect r = col.Take(40f, 16f);
 			float w = (r.width - 8f) / 2f;
 			bool was = GUI.enabled;

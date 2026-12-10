@@ -792,6 +792,10 @@ namespace Sekai
 		public static async global::Cysharp.Threading.Tasks.UniTask<T> LoadOrDownloadAssetAsync<T>(string bundleName, string assetName, bool disposeAssetBundle = false, global::System.Threading.CancellationToken ct = default(global::System.Threading.CancellationToken)) where T : UnityEngine.Object
 		{
 			T result;
+			if (global::Sekai.SLPlayer.SLSongs.TryAsset(bundleName, assetName, out result))
+			{
+				return result; // SekaiSL: an own song's jacket
+			}
 			try
 			{
 				AssetBundleLoader assetBundleLoader = await LoadOrDownloadAsync(bundleName, ct);
@@ -969,6 +973,10 @@ namespace Sekai
 
 		public static T LoadAsset<T>(string bundleName, string resourceName, bool disposeAssetBundle = false) where T : UnityEngine.Object
 		{
+			if (global::Sekai.SLPlayer.SLSongs.TryAsset(bundleName, resourceName, out T own))
+			{
+				return own; // SekaiSL: an own song's jacket
+			}
 			T result = global::CP.SingletonMonoBehaviour<global::Sekai.AssetManager>.Instance.LoadAssetBundle(bundleName).LoadResource<T>(resourceName);
 			if (disposeAssetBundle)
 			{

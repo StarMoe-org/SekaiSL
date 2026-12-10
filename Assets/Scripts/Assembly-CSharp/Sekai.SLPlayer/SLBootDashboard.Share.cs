@@ -69,9 +69,12 @@ namespace Sekai.SLPlayer
 				string asset = m?.music?.assetbundleName;
 				if (string.IsNullOrEmpty(asset)) return;
 				string bundle = AssetBundleNames.GetMusicJacketName(asset);
-				List<string> missing = SLCdn.GetMissingBundles(new List<string> { bundle });
-				if (missing.Count > 0) await SLCdn.DownloadBundlesAsync(missing, null, CancellationToken.None);
-				shareJacket = CP.SingletonMonoBehaviour<AssetManager>.Instance.LoadAssetBundle<Texture2D>(bundle, asset);
+				if (!SLSongs.TryAsset(bundle, asset, out shareJacket))
+				{
+					List<string> missing = SLCdn.GetMissingBundles(new List<string> { bundle });
+					if (missing.Count > 0) await SLCdn.DownloadBundlesAsync(missing, null, CancellationToken.None);
+					shareJacket = CP.SingletonMonoBehaviour<AssetManager>.Instance.LoadAssetBundle<Texture2D>(bundle, asset);
+				}
 				shareJacketFor = musicId;
 			}
 			catch (Exception ex)
@@ -184,7 +187,7 @@ namespace Sekai.SLPlayer
 			f.Sum = SLTiming.Summarize(f.Offsets);
 			f.JudgeCard = p.Skills != null && p.Skills.Any(id => SkillKind(Master.GetMasterSkill(id)) == "判卡");
 			var parts = new List<string> { "v" + (string.IsNullOrEmpty(p.App) ? Application.version : p.App), PlatformName(p.Platform) };
-			if (p.V >= 2) parts.Add($"音符速度 {p.NoteSpeed:0.#} · 判定时机 {p.TimingAdjust:0.#} · {(p.Mirror ? "镜像" : "不镜像")}");
+			if (p.V >= 2) parts.Add($"音符速度 {p.NoteSpeed:0.##} · 判定时机 {p.TimingAdjust:0.##} · {(p.Mirror ? "镜像" : "不镜像")}");
 			f.Settings = string.Join(" · ", parts.Where(s => !string.IsNullOrEmpty(s)));
 			f.Footer = "本地练习成绩 · 不是官方记录";
 			return f;

@@ -72,7 +72,7 @@ namespace Sekai.SLPlayer
 			G.Text(new Rect(r.x, r.y, labelWidth, r.height), "技能 · " + MemberNames[i], 14, G.TextColor);
 			string text = SkillKind(skill) + (set.Skills[i] == 0 ? "（默认）" : string.Empty) + " · " + SLDeck.Describe(skill, level);
 			if (G.Button(new Rect(r.x + labelWidth, r.y + 2f, r.width - labelWidth, r.height - 4f), G.Fit(text, r.width - labelWidth - 52f, 13),
-				ReSekaiIcon.ChevronRight, G.Look.Panel, false, text, null, 13))
+				ReSekaiIcon.None, G.Look.Panel, false, text, null, 13, ReSekaiIcon.ChevronRight))
 			{
 				deckPick = i;
 				deckPickScroll = Vector2.zero;

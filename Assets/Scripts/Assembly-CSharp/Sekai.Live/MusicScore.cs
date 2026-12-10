@@ -341,6 +341,14 @@ namespace Sekai.Live
 			{
 				return;
 			}
+			if (global::Sekai.SLPlayer.SLSongs.IsOwn(musicId))
+			{
+				// SekaiSL: an own song has no chart with the skills in it.
+				EventBase[] skills = global::Sekai.SLPlayer.SLSongs.SkillEvents(this);
+				ResetEvent();
+				EventArray = global::Sekai.MusicScoreMaker.Ingame.Models.MusicScoreMakerData.BuildCreatorScoreSkillFeverEvents(new MusicScore(null, skills, null), this);
+				return;
+			}
 			int num = musicId;
 			string infoSusText = MusicScoreFactory.GetInfoSusText(global::Sekai.AssetBundleNames.GetLiveMusicScoreName(num.ToString("0000") + "_01"), "master");
 			MusicScore musicScore;

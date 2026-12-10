@@ -22,7 +22,9 @@ namespace Sekai.SLPlayer
 
 		private static string FilePath => Path.Combine(ReSekai.ReSekaiPaths.User, "records.json");
 
-		public static string SongKey(int musicId, string difficulty) => musicId + ":" + difficulty;
+		/// <summary>A song's difficulty; on an own song that is a chart of the library.</summary>
+		public static string SongKey(int musicId, string difficulty) =>
+			SLSongs.IsOwn(musicId) && SLSongs.ChartOf(musicId, difficulty) is SLCharts.Entry e ? ChartKey(e.Id) : musicId + ":" + difficulty;
 
 		/// <summary>A library chart's records: by the chart, not the song.</summary>
 		public static string ChartKey(string chartId) => "chart:" + chartId;

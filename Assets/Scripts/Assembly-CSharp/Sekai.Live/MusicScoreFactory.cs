@@ -30,6 +30,10 @@ namespace Sekai.Live
 
 		public static MusicScore Create(int musicId, string musicDifficulty, bool isNeedComboNote = true, bool? overrideMirror = null)
 		{
+			if (global::Sekai.SLPlayer.SLSongs.IsOwn(musicId))
+			{
+				return null; // SekaiSL: an own song has no official chart
+			}
 			global::Sekai.SUS.Converter converter = new global::Sekai.SUS.Converter();
 			int num;
 			string bundleName;

@@ -54,7 +54,7 @@ namespace ReSekai
 				new Tool { Name = "status", Run = (r, c) => r.Status(c), Schema = Schema("{}"),
 					Description = "当前状态：在列表页（list）、加载（loading）还是演奏中（live）；演奏中给出歌曲、难度、分数、连击和判定数。" },
 				new Tool { Name = "list_songs", Run = (r, c) => r.ListSongs(c),
-					Schema = Schema("{\"query\":{\"type\":\"string\",\"description\":\"歌名、读音或编号的一部分\"},\"limit\":{\"type\":\"integer\",\"default\":30},"
+					Schema = Schema("{\"query\":{\"type\":\"string\",\"description\":\"编号，或歌名、读音、译名、别名、作词作曲编曲、歌手的一部分；空格隔开的几个词要都符合\"},\"limit\":{\"type\":\"integer\",\"default\":30},"
 						+ "\"details\":{\"type\":\"boolean\",\"default\":false,\"description\":\"同时列出各难度等级、物量（音符数）和演唱版本\"}}"),
 					Description = "在列表页查找歌曲，返回编号和歌名；details 时附难度（等级、物量（音符数）、本机最高分）和演唱版本。" },
 				new Tool { Name = "play", Run = (r, c) => r.Play(c),
@@ -73,9 +73,9 @@ namespace ReSekai
 				new Tool { Name = "charts", Run = (r, c) => r.Charts(c),
 					Schema = Schema("{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"official\",\"add_official\",\"new\",\"edit\",\"play\",\"import\",\"export\",\"rename\",\"duplicate\",\"delete\",\"check\",\"check_official\"],\"default\":\"list\"},"
 						+ "\"chart\":{\"type\":\"string\",\"description\":\"谱面编号（list 的 id）\"},\"score_id\":{\"type\":\"string\",\"description\":\"约稿谱面编号（official 的 score_id）\"},"
-						+ "\"id\":{\"type\":\"integer\",\"description\":\"new：歌曲编号；import SUS 时：谱面对应的歌曲编号\"},\"difficulty\":{\"type\":\"string\",\"description\":\"new：改编哪个难度的官方谱面；none 是空白谱面\"},"
+						+ "\"id\":{\"type\":\"integer\",\"description\":\"new：歌曲编号；import SUS、USC 时：谱面对应的歌曲编号\"},\"difficulty\":{\"type\":\"string\",\"description\":\"new：改编哪个难度的官方谱面；none 是空白谱面\"},"
 						+ "\"auto\":{\"type\":\"boolean\",\"default\":false},\"path\":{\"type\":\"string\",\"description\":\"import / export：程序所在电脑上的文件路径\"},"
-						+ "\"format\":{\"type\":\"string\",\"enum\":[\"json\",\"server\",\"sus\",\"usc\"],\"default\":\"json\",\"description\":\"export 的格式\"},\"title\":{\"type\":\"string\"},"
+						+ "\"format\":{\"type\":\"string\",\"enum\":[\"json\",\"server\",\"sus\",\"usc\",\"zip\",\"sekai\"],\"default\":\"json\",\"description\":\"export 的格式\"},\"title\":{\"type\":\"string\"},"
 						+ "\"from\":{\"type\":\"integer\",\"default\":0,\"description\":\"check_official：从第几首歌开始（按编号排序）\"},\"count\":{\"type\":\"integer\",\"default\":20,\"description\":\"check_official：查几首歌\"}}"),
 					Description = "自制谱面库：列出、约稿谱面列表和下载、新建或打开游戏的谱面编辑器、游玩、导入导出、改名、复制、删除。只能在开始面板就绪时调用。" },
 				new Tool { Name = "editor", Run = (r, c) => r.Editor(c),
@@ -86,9 +86,14 @@ namespace ReSekai
 						+ "\"skills\":{\"type\":\"array\",\"description\":\"5 个成员的技能 [[技能编号, 等级], …]，队长在前；编号 0 = 卡组自带，等级 0 = 最高\"},"
 						+ "\"list_skills\":{\"type\":\"boolean\",\"description\":\"同时列出可选的技能（skill_choices）\"},"
 						+ "\"play_speed\":{\"type\":\"number\",\"description\":\"演奏速度 0.5–2（变速不变调，不是 1 时不算最高纪录）\"},\"note_speed\":{\"type\":\"number\",\"description\":\"音符速度 1–12\"},\"timing\":{\"type\":\"number\",\"description\":\"判定时机 −20–20\"},"
-						+ "\"note_skin\":{\"type\":\"integer\",\"description\":\"音符样式，从 1 开始\"},\"tap_sound\":{\"type\":\"integer\",\"description\":\"打击音效，从 1 开始\"},"
-						+ "\"brightness\":{\"type\":\"integer\",\"description\":\"背景亮度 50–100（%）\"},\"lane\":{\"type\":\"integer\",\"description\":\"轨道亮度 0–100（%）\"},"
-						+ "\"mirror\":{\"type\":\"boolean\"},\"simultaneous_line\":{\"type\":\"boolean\"},\"fast_late_flick\":{\"type\":\"boolean\"},"
+						+ "\"note_skin\":{\"type\":\"integer\",\"description\":\"音符造型，从 1 开始\"},\"tap_sound\":{\"type\":\"integer\",\"description\":\"打击音效，从 1 开始\"},"
+						+ "\"note_alpha\":{\"type\":\"integer\",\"description\":\"长条不透明度 10–100（%）\"},\"guide_alpha\":{\"type\":\"integer\",\"description\":\"导引条不透明度 10–100（%）\"},"
+						+ "\"ap_effect\":{\"type\":\"boolean\",\"description\":\"AP 特效\"},\"skill_text\":{\"type\":\"boolean\",\"description\":\"技能提示\"},"
+						+ "\"volume_song\":{\"type\":\"integer\",\"description\":\"演奏时歌曲音量 0–100\"},\"volume_tap\":{\"type\":\"integer\",\"description\":\"打击音音量 0–100\"},\"volume_voice\":{\"type\":\"integer\",\"description\":\"语音音量 0–100\"},"
+						+ "\"note_effect\":{\"type\":\"integer\",\"description\":\"音符特效：1 标准，2 小巧\"},\"note_hidden\":{\"type\":\"integer\",\"description\":\"上隐 0–100（%）：轨道远端多少不显示音符\"},"
+						+ "\"preview\":{\"type\":\"boolean\",\"description\":\"列表页的试听\"},"
+						+ "\"brightness\":{\"type\":\"integer\",\"description\":\"背景亮度 50–100（%）\"},\"lane\":{\"type\":\"integer\",\"description\":\"轨道不透明度 0–100（%）\"},"
+						+ "\"mirror\":{\"type\":\"boolean\",\"description\":\"镜像谱面\"},\"simultaneous_line\":{\"type\":\"boolean\",\"description\":\"双押线\"},\"fast_late_flick\":{\"type\":\"boolean\",\"description\":\"打偏时的 LATE / FAST / FLICK 提示\"},"
 						+ "\"use_120fps\":{\"type\":\"boolean\",\"description\":\"120 帧（游戏的选项，手机上有效）\"},"
 						+ "\"note_follows_speed\":{\"type\":\"boolean\",\"description\":\"音符流速跟着变速\"},"
 						+ "\"offset_curves\":{\"type\":\"boolean\",\"description\":\"偏差图样式：true 曲线，false 柱状（分享图跟着它）\"},"
@@ -209,6 +214,7 @@ namespace ReSekai
 				if (d.IsBusy) o["progress"] = Math.Round(d.Progress, 2);
 				o["deck"] = SLMock.DeckInfo;
 				o["plays"] = SLStats.All.Count; o["song_playing"] = CP.SingletonMonoBehaviour<SoundManager>.Instance.IsPlayingIngameBGM; o["favorites"] = SLFavorites.Count;
+				o["preview"] = d.PreviewPlaying;
 			}
 			SoloLiveController live = LiveController();
 			if (live != null)
@@ -226,11 +232,15 @@ namespace ReSekai
 			string query = (string)c.Args["query"] ?? string.Empty;
 			int limit = Mathf.Clamp((int?)c.Args["limit"] ?? 30, 1, 500);
 			bool details = (bool?)c.Args["details"] ?? false;
-			List<MasterMusicAll> found = ListScreen().FindMusics(query);
+			var hits = new Dictionary<int, SLNames.Hit>();
+			List<MasterMusicAll> found = ListScreen().FindMusics(query, hits);
 			var list = new JArray();
 			foreach (MasterMusicAll m in found.Take(limit))
 			{
 				var o = new JObject { ["id"] = m.id, ["title"] = m.music.title };
+				string zh = SLNames.Chinese(m);
+				if (zh != null) o["title_zh"] = zh;
+				if (hits.TryGetValue(m.id, out SLNames.Hit hit) && hit.Why != null) o["match"] = hit.Why;
 				if (details)
 				{
 					o["difficulties"] = new JArray((m.musicDifficulties ?? new MasterMusicDifficulty[0]).OrderBy(x => x.MusicDifficulty).Select(x =>
@@ -401,6 +411,14 @@ namespace ReSekai
 			if (c.Args["timing"] != null) { s.TimingAdjustData = Mathf.Clamp((float)c.Args["timing"], -20f, 20f); changed = true; }
 			if (c.Args["note_skin"] != null) { s.NoteSkinIndex = Mathf.Clamp((int)c.Args["note_skin"] - 1, 0, Mathf.Max(1, ClientConfig.Live.CustomNoteSkinCount) - 1); changed = true; }
 			if (c.Args["tap_sound"] != null) { s.NoteSeIndex = Mathf.Clamp((int)c.Args["tap_sound"] - 1, 0, Mathf.Max(1, ClientConfig.Live.CustomNoteSeCount) - 1); changed = true; }
+			if (c.Args["note_effect"] != null) { s.NoteEffect = Mathf.Clamp((int)c.Args["note_effect"], 1, 2) - 1; changed = true; }
+			if (c.Args["note_hidden"] != null) { s.SetNoteShowRate(Mathf.Clamp((int)c.Args["note_hidden"], 0, 100)); changed = true; }
+			if (c.Args["note_alpha"] != null) { s.NoteAlpha = Mathf.Clamp((int)c.Args["note_alpha"], 10, 100) / 100f; changed = true; }
+			if (c.Args["guide_alpha"] != null) { s.GuideAlpha = Mathf.Clamp((int)c.Args["guide_alpha"], 10, 100) / 100f; changed = true; }
+			if (c.Args["ap_effect"] != null) { s.UseAllPerfectEffect = (bool)c.Args["ap_effect"]; changed = true; }
+			if (c.Args["skill_text"] != null) { s.HiddenSkillAndPraise = !(bool)c.Args["skill_text"]; changed = true; }
+			VolumeSettingData volume = SLBootDashboard.SetLiveVolume(d, (int?)c.Args["volume_song"], (int?)c.Args["volume_tap"], (int?)c.Args["volume_voice"]);
+			if (c.Args["preview"] != null) SLPreview.On = (bool)c.Args["preview"];
 			if (c.Args["brightness"] != null) { s.Brightness = Mathf.Clamp((int)c.Args["brightness"], 50, 100) / 100f; changed = true; }
 			if (c.Args["lane"] != null) { s.LaneTransparent = Mathf.Clamp((int)c.Args["lane"], 0, 100) / 100f; changed = true; }
 			if (c.Args["mirror"] != null) { s.IsMirror = (bool)c.Args["mirror"]; changed = true; }
@@ -418,6 +436,9 @@ namespace ReSekai
 			{
 				["play_speed"] = Math.Round(SLLaunch.SpeedSetting, 2), ["note_speed"] = Math.Round(s.NoteSpeed, 2), ["timing"] = Math.Round(s.TimingAdjustData, 2), ["note_skin"] = s.NoteSkinIndex + 1,
 				["note_skins"] = ClientConfig.Live.CustomNoteSkinCount, ["tap_sound"] = s.NoteSeIndex + 1, ["tap_sounds"] = ClientConfig.Live.CustomNoteSeCount,
+				["note_alpha"] = Mathf.RoundToInt(s.GetNoteAlpha() * 100f), ["guide_alpha"] = Mathf.RoundToInt(s.GetGuideAlpha() * 100f), ["ap_effect"] = s.UseAllPerfectEffect, ["skill_text"] = !s.HiddenSkillAndPraise,
+				["volume_song"] = Mathf.RoundToInt(volume.Bgm * 100f), ["volume_tap"] = Mathf.RoundToInt(volume.Se * 100f), ["volume_voice"] = Mathf.RoundToInt(volume.Voice * 100f),
+				["note_effect"] = s.NoteEffect + 1, ["note_hidden"] = Mathf.RoundToInt((1f - s.NoteShowRate) * 100f), ["preview"] = SLPreview.On,
 				["brightness"] = Mathf.RoundToInt(s.Brightness * 100f), ["lane"] = Mathf.RoundToInt(s.LaneTransparent * 100f), ["mirror"] = s.IsMirror,
 				["simultaneous_line"] = s.UseSimultaneousPushingLine, ["fast_late_flick"] = s.IsFastLateFlick, ["changed"] = changed,
 				["live_hud"] = SLLiveHud.On, ["live_hud_side"] = SLLiveHud.Side == 1 ? "right" : "left", ["use_120fps"] = s.Use120FPS, ["note_follows_speed"] = SLLaunch.NoteSpeedFollows, ["offset_curves"] = SLBootDashboard.OffsetCurves, ["refresh_120"] = SLAndroidFiles.RefreshRate(120f, false),

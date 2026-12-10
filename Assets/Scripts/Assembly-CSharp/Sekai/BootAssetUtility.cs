@@ -186,6 +186,7 @@ namespace Sekai
 				bool flag14 = hashSet.Add(AssetBundleNames.GetEventLogoBundleName(masterEventInSession.assetbundleName));
 				bool flag15 = hashSet.Add(AssetBundleNames.GetEventScreenBundleName(masterEventInSession.assetbundleName));
 			}
+			hashSet.RemoveWhere(global::Sekai.SLPlayer.SLSongs.OwnBundle); // SekaiSL: the player's own songs have no bundles
 			return hashSet.ToList();
 		}
 

@@ -302,11 +302,19 @@ namespace Sekai
 
 		public global::CriWare.CriAtomExPlayback PrepareForIngame(string cueName, float startTime, bool loop = false)
 		{
+			if (global::Sekai.SLPlayer.SLSongAudio.Set(ingamePlayer, cueName, playerVolume, startTime, loop))
+			{
+				return ingamePlayer.Prepare(); // SekaiSL: an own song
+			}
 			return PrepareCore(ingamePlayer, cueName, playerVolume, startTime, loop);
 		}
 
 		public global::CriWare.CriAtomExPlayback PlayForIngame(string cueName, float startTime, bool loop = false)
 		{
+			if (global::Sekai.SLPlayer.SLSongAudio.Set(ingamePlayer, cueName, playerVolume, startTime, loop))
+			{
+				return ingamePlayer.Start(); // SekaiSL: an own song
+			}
 			return PlayCore(ingamePlayer, cueName, playerVolume, startTime, loop);
 		}
 

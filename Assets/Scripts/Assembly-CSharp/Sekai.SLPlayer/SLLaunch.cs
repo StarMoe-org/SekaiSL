@@ -142,6 +142,7 @@ namespace Sekai.SLPlayer
 		/// </summary>
 		public static async UniTask PrepareLiveAsync(int musicId, int vocalId, string difficulty, Action<string, float> onProgress, CancellationToken ct)
 		{
+			await SLSongs.PrepareAsync(musicId, ct);
 			var names = new List<string> { MenuSoundBundle, AssetBundleNames.GetLiveMusicScoreName(musicId.ToString("0000") + "_01") };
 			names.AddRange(LiveLookBundles());
 			try
@@ -165,6 +166,7 @@ namespace Sekai.SLPlayer
 		/// <summary>What the editor loads synchronously: the song's charts and audio, its jacket, the 2D background, the note / effect / sound bundles.</summary>
 		public static async UniTask PrepareEditorAsync(int musicId, int vocalId, Action<string, float> onProgress, CancellationToken ct)
 		{
+			await SLSongs.PrepareAsync(musicId, ct);
 			var names = new List<string>
 			{
 				MenuSoundBundle, AssetBundleNames.GetLiveMusicScoreName(musicId.ToString("0000") + "_01"),
@@ -197,6 +199,7 @@ namespace Sekai.SLPlayer
 
 		private static async UniTask DownloadAsync(List<string> names, Action<string, float> onProgress, CancellationToken ct)
 		{
+			names.RemoveAll(SLSongs.OwnBundle);
 			List<string> missing = SLCdn.GetMissingBundles(names);
 			if (missing.Count > 0) await SLCdn.DownloadBundlesAsync(missing, onProgress, ct);
 		}
@@ -391,6 +394,9 @@ namespace Sekai.SLPlayer
 				}
 				var bundle = Resources.Load<Sekai.Live.LiveBundleBuildData>(Sekai.Live.LiveConfig.ConfigBundleNamePath);
 				boot.IsCustomMusicScore = true;
+				boot.CustomMusicScoreTitle = Chart.Title;
+				boot.CustomMusicScoreAuthorName = Chart.Author ?? string.Empty;
+				SLFonts.Cover(Chart.Title, Chart.Author);
 				boot.MusicData.MusicScore = data.ToMusicScore(bundle, null, LiveSettingData.LoadFromStorage()?.IsMirror ?? false);
 			}
 			Users.FreeLiveBootData = boot;

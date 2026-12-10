@@ -93,16 +93,23 @@ namespace Sekai.SLPlayer
 		private static string Show(bool save, string title, string filter, string initialDir, string fileName, string defExt) => null;
 #endif
 
-		private const string Filter = "谱面（*.json; *.txt; *.sus; *.usc）|*.json;*.txt;*.sus;*.usc|所有文件|*.*|";
+		private const string Filter = "谱面和歌曲包（*.json; *.sus; *.usc; *.zip; *.sekai）|*.json;*.txt;*.sus;*.usc;*.zip;*.sekai|所有文件|*.*|";
 
 		/// <summary>A chart file to import, or null when cancelled.</summary>
 		public static string OpenChart() => Show(false, "导入谱面", Filter, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), null, "json");
+
+		/// <summary>A song file, or null when cancelled.</summary>
+		public static string OpenAudio() => Show(false, "选择音频", "音频（*.mp3; *.ogg; *.wav）|*.mp3;*.ogg;*.wav|", Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), null, "mp3");
+
+		/// <summary>A jacket, or null when cancelled.</summary>
+		public static string OpenPicture() => Show(false, "选择封面", "图片（*.png; *.jpg）|*.png;*.jpg;*.jpeg|", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), null, "png");
 
 		/// <summary>Where to export a chart, or null when cancelled.</summary>
 		public static string SaveChart(string fileName, SLCharts.Format format)
 		{
 			string ext = SLCharts.Extension(format).TrimStart('.');
-			string kind = format == SLCharts.Format.Server ? "游戏服务器格式" : format == SLCharts.Format.Sus ? "SUS" : format == SLCharts.Format.Usc ? "USC" : "谱面 JSON";
+			string kind = format == SLCharts.Format.Server ? "游戏服务器格式" : format == SLCharts.Format.Sus ? "SUS" : format == SLCharts.Format.Usc ? "USC"
+				: format == SLCharts.Format.Zip ? "OpenSekai 歌曲包" : format == SLCharts.Format.Sekai ? "UniPjsk 工程" : "谱面 JSON";
 			return Show(true, "导出谱面", $"{kind}（*.{ext}）|*.{ext}|", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), fileName, ext);
 		}
 

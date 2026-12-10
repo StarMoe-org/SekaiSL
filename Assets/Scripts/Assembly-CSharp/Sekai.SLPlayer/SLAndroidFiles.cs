@@ -55,10 +55,10 @@ namespace Sekai.SLPlayer
 		}
 
 		/// <summary>Like <see cref="Publish"/>, then opens the system share sheet with the published file.</summary>
-		public static string Share(string path, string folder, string mime)
+		public static string Share(string path, string folder, string mime, string title = "分享成绩")
 		{
 			string shown;
-			using (AndroidJavaObject activity = Activity()) shown = Java.CallStatic<string>("share", activity, path, folder, mime, "分享成绩");
+			using (AndroidJavaObject activity = Activity()) shown = Java.CallStatic<string>("share", activity, path, folder, mime, title);
 			if (shown == null) return path;
 			File.Delete(path);
 			return shown;
@@ -141,7 +141,7 @@ namespace Sekai.SLPlayer
 			return name + "（浏览器下载）";
 		}
 
-		public static string Share(string path, string folder, string mime) => Publish(path, folder, mime);
+		public static string Share(string path, string folder, string mime, string title = null) => Publish(path, folder, mime);
 
 		public static bool CanOpenMv => false;
 
@@ -180,7 +180,7 @@ namespace Sekai.SLPlayer
 
 		public static string Publish(string path, string folder, string mime) => path;
 
-		public static string Share(string path, string folder, string mime) => path;
+		public static string Share(string path, string folder, string mime, string title = null) => path;
 
 		/// <summary>看 MV is Android only (SekaiMV on the same phone or tablet).</summary>
 		public static bool CanOpenMv => false;
@@ -201,6 +201,7 @@ namespace Sekai.SLPlayer
 			{
 			case SLCharts.Format.Json: return "application/json";
 			case SLCharts.Format.Server: return "text/plain";
+			case SLCharts.Format.Zip: return "application/zip";
 			default: return "application/octet-stream";
 			}
 		}

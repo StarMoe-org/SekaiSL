@@ -65,8 +65,32 @@ namespace Sekai.SLPlayer
 
 		public static List<string> GetMissingBundles(List<string> bundleNames) => ReSekaiSync.GetMissingBundles(bundleNames);
 
-		public static UniTask DownloadBundlesAsync(List<string> needed, Action<string, float> onProgress, CancellationToken ct)
-			=> ReSekaiSync.DownloadBundlesAsync(needed, onProgress, ct);
+		private static bool downloading;
+
+		/// <summary>
+		/// One list at a time: the game's downloader drops the list it is on when it gets another one, and whoever waited for
+		/// the first (a 试听, a skin's picture) would never hear that it ended.
+		/// </summary>
+		public static async UniTask DownloadBundlesAsync(List<string> needed, Action<string, float> onProgress, CancellationToken ct)
+		{
+			if (needed.Count == 0) return;
+			await DownloadsDoneAsync(ct);
+			downloading = true;
+			try
+			{
+				await ReSekaiSync.DownloadBundlesAsync(needed, onProgress, ct);
+			}
+			finally
+			{
+				downloading = false;
+			}
+		}
+
+		/// <summary>When no download of this class runs: before the game's own scenes start theirs.</summary>
+		public static async UniTask DownloadsDoneAsync(CancellationToken ct)
+		{
+			while (downloading) await UniTask.Yield(PlayerLoopTiming.Update, ct);
+		}
 
 		public static List<string> GetStoragePaths(List<string> bundleNames) => ReSekaiSync.GetStoragePaths(bundleNames);
 

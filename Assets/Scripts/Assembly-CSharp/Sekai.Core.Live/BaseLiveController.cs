@@ -290,6 +290,12 @@ namespace Sekai.Core.Live
 				num++;
 				num2++;
 			}
+			long? ownLength = global::Sekai.SLPlayer.SLSongAudio.LengthMs(BootData.MusicData.Vocal.assetbundleName); // SekaiSL: an own song
+			if (ownLength.HasValue)
+			{
+				musicLength = ((ownLength.Value >= 6000L) ? ownLength.Value : 120000L);
+				return;
+			}
 			global::CriWare.CriAtomEx.CueInfo cueInfo = CP.SingletonMonoBehaviour<global::Sekai.SoundManager>.Instance.GetCueInfos(BootData.MusicData.Vocal.assetbundleName).FirstOrDefault((global::CriWare.CriAtomEx.CueInfo x) =>
 			{
 				string assetbundleName = BootData.MusicData.Vocal.assetbundleName;
