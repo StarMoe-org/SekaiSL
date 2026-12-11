@@ -164,15 +164,16 @@ namespace Sekai.SLPlayer
 			G.Text(new Rect(row.x + 4f, row.y, 40f, row.height), SLSongs.IsOwn(m.id) ? "自制" : m.id.ToString(), 13, on ? G.AccentColor : G.TextFaint, false, TextAnchor.MiddleRight, false, ReSekaiFont.Mono);
 			DrawJacket(new Rect(row.x + 54f, row.center.y - 21f, 42f, 42f), jacket ? m : null, false, 9f);
 
+			// The level and the marks under it start at one line down the list.
 			const float rightWidth = 62f;
-			float right = row.xMax - 10f;
+			float right = row.xMax - 10f, levelX = right - rightWidth;
 			// The picked difficulty's level, as in the game; for a song that does not have it MASTER's, or its hardest.
 			bool has = m.ExistDifficulty(difficulty);
 			MusicDifficulty d = has ? difficulty : m.ExistDifficulty(MusicDifficulty.master) ? MusicDifficulty.master : Difficulties.LastOrDefault(m.ExistDifficulty);
 			int level = m.GetPlayLevelByDifficulty(d);
-			if (level > 0) G.Text(new Rect(right - rightWidth, row.y + 6f, rightWidth, 22f), DifficultyShort(d) + " " + level, 12, has ? DifficultyColor(d) : G.TextFaint, false, TextAnchor.MiddleRight, false, ReSekaiFont.Mono);
-			DrawDifficultyMarks(right, row.y + 37f, m);
-			float end = right - rightWidth - 6f;
+			if (level > 0) G.Text(new Rect(levelX, row.y + 6f, rightWidth, 22f), DifficultyShort(d) + " " + level, 12, has ? DifficultyColor(d) : G.TextFaint, false, TextAnchor.MiddleLeft, false, ReSekaiFont.Mono);
+			DrawDifficultyMarks(levelX, row.y + 37f, m);
+			float end = levelX - 8f;
 			if (SLFavorites.Has(m.id))
 			{
 				ReSekaiIcons.Draw(new Rect(end - 16f, row.center.y - 8f, 16f, 16f), ReSekaiIcon.StarFilled, G.KeyColor, 14f);

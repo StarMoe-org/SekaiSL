@@ -540,20 +540,19 @@ namespace Sekai.SLPlayer
 		private static readonly Color MarkNone = G.Hex(0x4A4C6E), MarkClear = G.Hex(0xFDD03E), MarkFc = G.Hex(0xFE96F8), MarkApTop = G.Hex(0xEBA3FA), MarkApBottom = G.Hex(0x22EBD2);
 
 		/// <summary>
-		/// The song's difficulties (EASY … APPEND) as a row of diamonds ending at <paramref name="right"/>, coloured like the
+		/// The song's difficulties (EASY … APPEND) as a row of diamonds from <paramref name="left"/>, coloured like the
 		/// game's clear-status icons (UIPartsMusicDifficultyClearStatus): slate = not cleared, yellow = CLEAR, pink = FULL
 		/// COMBO, pink over cyan = ALL PERFECT.
 		/// </summary>
-		private static void DrawDifficultyMarks(float right, float y, MasterMusicAll m)
+		private static void DrawDifficultyMarks(float left, float y, MasterMusicAll m)
 		{
 			const float half = 4.2f, step = 10f;
-			float x = right - half;
-			for (int i = Difficulties.Length - 1; i >= 0; i--)
+			float x = left + half;
+			foreach (MusicDifficulty d in Difficulties)
 			{
-				MusicDifficulty d = Difficulties[i];
 				if (!m.ExistDifficulty(d)) continue;
 				var c = new Vector2(x, y);
-				x -= step;
+				x += step;
 				int level = ResultLevel(m.id, d);
 				Diamond(c, half, level == 0 ? MarkNone : level == 1 ? MarkClear : level == 2 ? MarkFc : MarkApTop);
 				if (level == 3) Diamond(new Vector2(c.x, c.y + half * 0.4f), half * 0.6f, MarkApBottom);
@@ -614,11 +613,11 @@ namespace Sekai.SLPlayer
 				EventType type = Event.current.type;
 				if (type != EventType.Repaint && type != EventType.Layout) Event.current.Use();
 			}
-			bool dialog = (deckPick >= 0 || shareFor != null || filterOpen || songForm != null || songPick != null) && launcher.Page != 1;
+			bool dialog = (deckPick >= 0 || shareFor != null || filterOpen || songForm != null || songPick != null) && launcher.Page == 0;
 			Rect body = launcher.Begin(dialog);
-			if (launcher.Page == 1)
+			if (launcher.Page != 0)
 			{
-				launcher.DrawSettings(body);
+				launcher.DrawPage(body);
 			}
 			else if (settingsOpen)
 			{
