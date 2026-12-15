@@ -83,18 +83,19 @@ namespace Sekai.SLPlayer
 			GUI.enabled = was && ready;
 
 			DrawTabs(col.Take(compact ? 34f : 36f, compact ? 8f : 12f));
-			var tools = new G.Row(col.Take(compact ? 38f : 44f, compact ? 8f : 10f), 8f);
-			Rect random = tools.FromRight(56f);
-			Rect filter = tools.FromRight(compact ? 56f : G.ButtonWidth("筛选", ReSekaiIcon.List, 14, tools.H));
+			var tools = new G.Row(col.Take(compact ? G.ControlHeight : G.LargeControlHeight, compact ? 8f : 10f), 8f);
+			Rect random = tools.FromRight(Mathf.Max(56f, G.ButtonWidth("随机", ReSekaiIcon.None, 14, tools.H, null, ReSekaiIcon.None, null, false, 14f)));
+			ReSekaiIcon filterIcon = compact ? ReSekaiIcon.None : ReSekaiIcon.List;
+			Rect filter = tools.FromRight(Mathf.Max(56f, G.ButtonWidth("筛选", filterIcon, 14, tools.H)));
 			Rect field = tools.Rest();
-			search = G.TextField(field, "sl-search", search, 40, field.width < 260f ? "歌名、别名、作者、ID" : "搜歌名、译名、别名、作者、ID", ReSekaiIcon.Search);
-			if (G.Button(filter, "筛选", compact ? ReSekaiIcon.None : ReSekaiIcon.List, ListFiltered ? G.Look.Tinted : G.Look.Panel, false, "筛选和排序", null, 14))
+			search = G.TextField(field, "sl-search", search, 40, SearchHint(field.width), ReSekaiIcon.Search);
+			if (G.Button(filter, "筛选", filterIcon, ListFiltered ? G.Look.Tinted : G.Look.Panel, false, "筛选和排序", null, 14))
 			{
 				filterOpen = true;
 				filterScroll = Vector2.zero;
 			}
 			if (G.Button(random, "随机", ReSekaiIcon.None, G.Look.Panel, false, "从下面的列表里随机选一首有 " + DifficultyLabel(difficulty) + " 的歌", null, 14) && !launcher.Busy) PickRandom();
-			int unit = G.Segmented(col.Take(compact ? 32f : 34f, compact ? 8f : 10f), UnitLabels, listUnit, 12, -1, UnitTips);
+			int unit = WrappedSegmented(ref col, UnitLabels, listUnit, 12, UnitTips, G.SegmentedHeight, compact ? 8f : 10f);
 			if (unit >= 0 && unit != listUnit)
 			{
 				listUnit = unit;
@@ -123,7 +124,7 @@ namespace Sekai.SLPlayer
 			if (shown.Count == 0)
 			{
 				bool narrowed = ListFiltered || listUnit != 0;
-				G.Text(view, ready ? listUnit == UnitOwn && search.Length == 0 && !ListFiltered ? "还没有自制的歌：在「我的谱面」里导入歌曲包，或新建歌曲" : narrowed ? "没有符合的歌曲，看看筛选条件" : "没有符合的歌曲" : launcher.Busy ? "正在同步…" : "还没有歌曲数据", 13, G.TextFaint, false, TextAnchor.MiddleCenter);
+				Message(view, ready ? listUnit == UnitOwn && search.Length == 0 && !ListFiltered ? "还没有自制的歌：在「我的谱面」里导入歌曲包，或新建歌曲" : narrowed ? "没有符合的歌曲，看看筛选条件" : "没有符合的歌曲" : launcher.Busy ? "正在同步…" : "还没有歌曲数据");
 			}
 			else if (spinId != 0)
 			{
@@ -146,32 +147,46 @@ namespace Sekai.SLPlayer
 			width = Mathf.Min(G.BeginScroll(10, view, ref listScroll, shown.Count * RowHeight), width);
 			int first = Mathf.Max(0, Mathf.FloorToInt(listScroll.y / RowHeight));
 			int lastRow = Mathf.Min(shown.Count - 1, Mathf.CeilToInt((listScroll.y + view.height) / RowHeight));
+			float levelWidth = LevelColumnWidth();
 			for (int i = first; i <= lastRow; i++)
 			{
 				MasterMusicAll m = shown[i];
 				bool on = m.id == musicId;
 				Rect row = new Rect(0f, i * RowHeight, width, RowHeight - 4f);
 				if (G.ListRow(row, on, m.id) && !on && !launcher.Busy) SelectMusic(m.id);
-				DrawSongRow(row, m, on, true);
+				DrawSongRow(row, m, on, true, levelWidth);
 			}
 			G.EndScroll();
 		}
 
+		/// <summary>
+		/// The width of the list's level column: its longest text (a difficulty's full name and a two-figure level, as
+		/// "EXPERT 29") or the row of up to six clear marks under it, whichever is wider.
+		/// </summary>
+		private static float LevelColumnWidth()
+		{
+			float w = 62f;
+			foreach (MusicDifficulty d in Difficulties) w = Mathf.Max(w, Mathf.Ceil(G.Measure(LevelText(d, 88), 12, false, ReSekaiFont.Mono)) + 2f);
+			return w;
+		}
+
+		/// <summary>A difficulty's full name and its level (EASY 6, MASTER 31).</summary>
+		private static string LevelText(MusicDifficulty d, int level) => (d == MusicDifficulty.none ? "?" : DifficultyLabel(d)) + " " + level;
+
 		/// <summary>One song of the list: number, jacket, titles, the picked difficulty's level and the clear marks.</summary>
-		private void DrawSongRow(Rect row, MasterMusicAll m, bool on, bool jacket)
+		private void DrawSongRow(Rect row, MasterMusicAll m, bool on, bool jacket, float rightWidth)
 		{
 			if (Event.current.type != EventType.Repaint) return;
-			G.Text(new Rect(row.x + 4f, row.y, 40f, row.height), SLSongs.IsOwn(m.id) ? "自制" : m.id.ToString(), 13, on ? G.AccentColor : G.TextFaint, false, TextAnchor.MiddleRight, false, ReSekaiFont.Mono);
+			G.Text(new Rect(row.x + 2f, row.y, 42f, row.height), SLSongs.IsOwn(m.id) ? "自制" : m.id.ToString(), 12, on ? G.AccentInk : G.TextFaint, false, TextAnchor.MiddleRight);
 			DrawJacket(new Rect(row.x + 54f, row.center.y - 21f, 42f, 42f), jacket ? m : null, false, 9f);
 
 			// The level and the marks under it start at one line down the list.
-			const float rightWidth = 62f;
 			float right = row.xMax - 10f, levelX = right - rightWidth;
 			// The picked difficulty's level, as in the game; for a song that does not have it MASTER's, or its hardest.
 			bool has = m.ExistDifficulty(difficulty);
 			MusicDifficulty d = has ? difficulty : m.ExistDifficulty(MusicDifficulty.master) ? MusicDifficulty.master : Difficulties.LastOrDefault(m.ExistDifficulty);
 			int level = m.GetPlayLevelByDifficulty(d);
-			if (level > 0) G.Text(new Rect(levelX, row.y + 6f, rightWidth, 22f), DifficultyShort(d) + " " + level, 12, has ? DifficultyColor(d) : G.TextFaint, false, TextAnchor.MiddleLeft, false, ReSekaiFont.Mono);
+			if (level > 0) G.Text(new Rect(levelX, row.y + 6f, rightWidth, 22f), LevelText(d, level), 12, has ? Legible(DifficultyColor(d), 4.5f) : G.TextFaint, false, TextAnchor.MiddleLeft, false, ReSekaiFont.Mono);
 			DrawDifficultyMarks(levelX, row.y + 37f, m);
 			float end = levelX - 8f;
 			if (SLFavorites.Has(m.id))
@@ -185,11 +200,11 @@ namespace Sekai.SLPlayer
 			Rect text = new Rect(row.x + 108f, row.y, end - row.x - 108f, row.height);
 			if (under == null)
 			{
-				G.Line(text, m.music.title, 14, G.TextColor, on);
+				G.Line(text, m.music.title, 14, G.TextColor, on, TextAnchor.MiddleLeft, ReSekaiFont.Game);
 			}
 			else
 			{
-				G.Line(new Rect(text.x, text.y + 5f, text.width, 22f), m.music.title, 14, G.TextColor, on);
+				G.Line(new Rect(text.x, text.y + 5f, text.width, 22f), m.music.title, 14, G.TextColor, on, TextAnchor.MiddleLeft, ReSekaiFont.Game);
 				G.Line(new Rect(text.x, text.y + 27f, text.width, 18f), under, 12, G.TextFaint);
 			}
 		}
@@ -213,6 +228,14 @@ namespace Sekai.SLPlayer
 		{
 			if (row < 0) return;
 			scroll.y = Mathf.Clamp((row + 0.5f) * rowHeight - viewHeight / 2f, 0f, Mathf.Max(0f, rows * rowHeight - viewHeight));
+		}
+
+		/// <summary>The longest hint of the song search that fits a field this wide (with the search icon in it).</summary>
+		private static string SearchHint(float fieldWidth)
+		{
+			const string longHint = "搜歌名、译名、别名、作者、ID", shortHint = "歌名、别名、作者、ID";
+			float room = fieldWidth - 56f;
+			return G.Measure(longHint, 14) <= room ? longHint : G.Measure(shortHint, 14) <= room ? shortHint : "搜索";
 		}
 
 		// ------------------------------------------------------------------ filters and orders
@@ -325,8 +348,7 @@ namespace Sekai.SLPlayer
 				e.Use();
 				return;
 			}
-			G.Round(panel, 16f, G.PanelColor);
-			G.RoundOutline(panel, 16f, 1f, G.HairlineStrong);
+			G.FloatingPanel(panel, 20f);
 			G.Text(new Rect(panel.x + pad, panel.y, panel.width - 100f, head), "筛选和排序", 17, G.TextColor, true);
 			if (G.Button(new Rect(panel.xMax - 52f, panel.y + (head - 36f) / 2f, 36f, 36f), null, ReSekaiIcon.Close, G.Look.Ghost, false, "关闭")) filterOpen = false;
 
@@ -501,12 +523,13 @@ namespace Sekai.SLPlayer
 			if (Event.current.type != EventType.Repaint) return;
 			GUI.BeginGroup(view);
 			int n = shown.Count, first = Mathf.FloorToInt(spinPos / RowHeight);
+			float levelWidth = LevelColumnWidth();
 			for (int row = first; row * RowHeight < spinPos + view.height; row++)
 			{
 				Rect r = new Rect(0f, row * RowHeight - spinPos, width, RowHeight - 4f);
 				bool caught = row == spinRow;
-				if (caught) G.Round(r, 12f, G.Accent(0.15f));
-				DrawSongRow(r, shown[(row % n + n) % n], caught, caught);
+				if (caught) G.Round(r, 14f, G.Accent(0.16f));
+				DrawSongRow(r, shown[(row % n + n) % n], caught, caught, levelWidth);
 			}
 			GUI.EndGroup();
 		}
@@ -518,8 +541,8 @@ namespace Sekai.SLPlayer
 			float side = Mathf.Min(140f, rect.height * 0.36f);
 			Rect tile = new Rect(rect.center.x - side / 2f, rect.center.y - side * 0.5f - 26f, side, side);
 			G.Round(tile, 20f, G.Raised);
-			G.RoundOutline(tile, 20f, 1f, G.Accent(0.45f));
-			G.Text(tile, "?", Mathf.RoundToInt(side * 0.42f), G.AccentColor, false, TextAnchor.MiddleCenter, false, ReSekaiFont.Display);
+			G.RoundOutline(tile, 20f, 2f, G.AccentLight);
+			G.Text(tile, "?", Mathf.RoundToInt(side * 0.42f), G.AccentInk, false, TextAnchor.MiddleCenter, false, ReSekaiFont.Display);
 			G.Text(new Rect(rect.x, tile.yMax + 14f, rect.width, 26f), "随机选曲 · " + DifficultyLabel(difficulty), 15, G.TextDim, false, TextAnchor.MiddleCenter);
 		}
 	}

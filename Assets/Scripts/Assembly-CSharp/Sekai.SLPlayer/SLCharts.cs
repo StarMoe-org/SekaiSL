@@ -35,7 +35,12 @@ namespace Sekai.SLPlayer
 			public string Source;
 			public long CreatedAt;
 			public long UpdatedAt;
+
+			/// <summary>物量 as the game counts it: the judged notes (the full combo), not the editor's objects.</summary>
 			public int NoteCount;
+
+			/// <summary>How NoteCount was counted; below CountVersion it is counted again (RecountOne).</summary>
+			public int CountedAs;
 
 			/// <summary>Who made it, its level (0: not given), and the id of the pack it came in (SLPack).</summary>
 			public string Author;
@@ -160,11 +165,45 @@ namespace Sekai.SLPlayer
 		{
 			Directory.CreateDirectory(Root);
 			e.UpdatedAt = Now;
-			e.NoteCount = data.NoteList?.Count ?? 0;
 			WriteAtomic(DataPath(e.Id), DeepCopyHelper.ToJsonString(data));
+			CountNotes(e, data);
 			WriteAtomic(InfoPath(e.Id), JsonConvert.SerializeObject(e, Formatting.Indented));
 			entries = null;
 			SLSongs.Touch(e.MusicId);
+		}
+
+		/// <summary>1: judged notes. 0 (up to 2.4.3): the objects in NoteList, with the unjudged ones and without the holds' ticks.</summary>
+		private const int CountVersion = 1;
+
+		/// <summary>The editor's own count (its ノーツ数 dialog), made from the chart the live plays. A failure only leaves the number as it was.</summary>
+		private static void CountNotes(Entry e, MusicScoreMakerData data)
+		{
+			try
+			{
+				e.NoteCount = NoteAndComboCountInfo.Calculate(data).TotalComboCount;
+				e.CountedAs = CountVersion;
+			}
+			catch (Exception ex)
+			{
+				Debug.LogException(ex);
+			}
+		}
+
+		/// <summary>Counts one chart saved by an older version again. Called every frame on the start screen, so a large library does not block it.</summary>
+		public static void RecountOne()
+		{
+			Entry e = All.Find(x => x.CountedAs < CountVersion);
+			if (e == null) return;
+			try
+			{
+				CountNotes(e, Load(e));
+				if (e.CountedAs == CountVersion) SaveInfo(e);
+			}
+			catch (Exception ex)
+			{
+				Debug.LogWarning($"[SekaiSL] chart {e.Id} not counted: {ex.Message}");
+			}
+			e.CountedAs = CountVersion; // also when it failed: not again until the next start
 		}
 
 		private static void WriteAtomic(string path, string text)

@@ -69,12 +69,16 @@ namespace Sekai.SLPlayer
 			G.Begin();
 			try
 			{
+				// Over the live's picture: the slate palette (white text), whatever the frame. G.Begin starts every pass
+				// light, so the scope opens after it.
+				using var onSlate = G.Slate();
 				// Read on a phone at arm's length: smaller there (its GUI unit is larger), nothing on it is touched.
 				k = Application.isMobilePlatform ? 0.78f : 1f;
 				Rect card = Place(G.Area, 200f * k, 96f * k, 16f);
 				int pressed = Draw(card, d);
-				Color edge = pressed < 4 ? new Color(1f, 1f, 1f, 0.16f) : mean > LeanMs ? FastColor : mean < -LeanMs ? LateColor : new Color(1f, 1f, 1f, 0.22f);
-				G.RoundOutline(card, 12f, pressed >= 4 && Mathf.Abs(mean) > LeanMs ? 2f : 1f, edge);
+				bool leans = pressed >= 4 && Mathf.Abs(mean) > LeanMs;
+				Color edge = leans ? mean > 0f ? FastColor : LateColor : G.OverlayEdge;
+				G.RoundOutline(card, 12f, leans ? 2f : 1.5f, edge);
 			}
 			finally
 			{
@@ -122,10 +126,12 @@ namespace Sekai.SLPlayer
 			return new Rect(x, bottom - h, w, h);
 		}
 
+		private static Color Lift(Color c) => Color.Lerp(c, Color.white, 0.35f);
+
 		/// <summary>The card; returns how many of the recent notes were pressed.</summary>
 		private int Draw(Rect card, SLTiming.Data d)
 		{
-			G.Round(card, 12f, new Color(0.05f, 0.06f, 0.09f, 0.72f));
+			G.Round(card, 12f, G.OverlayFill);
 			int n = d?.Count ?? 0;
 			int pressed = 0;
 			if (n != counted)
@@ -145,7 +151,8 @@ namespace Sekai.SLPlayer
 				for (int i = n - 1; i >= 0 && pressed < Recent; i--) if (d.O[i] != SLTiming.None) pressed++;
 			}
 			string lean = pressed == 0 ? "等第一个音符" : Mathf.Abs(mean) < 0.5f ? "正好" : (mean > 0f ? "偏早 " : "偏晚 ") + Mathf.Abs(mean).ToString("0") + " ms";
-			Color ink = pressed < 4 ? G.TextDim : mean > LeanMs ? FastColor : mean < -LeanMs ? LateColor : G.TextColor;
+			// FAST / LATE as words on the slate card: lifted towards white so they read (about 4 : 1), the hue kept.
+			Color ink = pressed < 4 ? G.TextDim : mean > LeanMs ? Lift(FastColor) : mean < -LeanMs ? Lift(LateColor) : G.TextColor;
 			float pad = 12f * k, head = 20f * k;
 			G.Text(new Rect(card.x + pad, card.y + 6f * k, card.width - 2f * pad, head), "最近 " + Recent + " 个", Mathf.RoundToInt(11f * k), G.TextFaint);
 			G.Text(new Rect(card.x + pad, card.y + 6f * k, card.width - 2f * pad, head), lean, Mathf.RoundToInt(13f * k), ink, true, TextAnchor.MiddleRight);
@@ -166,7 +173,8 @@ namespace Sekai.SLPlayer
 						continue;
 					}
 					float ms = d.O[i] / Mathf.Max(0.1f, SLLaunch.Speed);
-					plot.Dot(x, Y(ms), 2.2f, Mathf.Abs(ms) <= SLTiming.JustHalfMs ? JustColor : ms > 0f ? FastColor : LateColor);
+					// The grey of 正好 lifted too: as it is it would sink into the slate.
+					plot.Dot(x, Y(ms), 2.2f, Mathf.Abs(ms) <= SLTiming.JustHalfMs ? Lift(JustColor) : ms > 0f ? FastColor : LateColor);
 				}
 				if (pressed > 0) plot.Box(0f, Y(mean) - 1f, W, Y(mean) + 1f, new Color(1f, 1f, 1f, 0.7f));
 				plot.Apply();

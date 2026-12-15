@@ -69,7 +69,7 @@ namespace ReSekai
 					Schema = Schema("{\"press\":{\"description\":\"现在按的键，如 \\\"F\\\" 或 [\\\"S\\\",\\\"R\\\"]\"},\"hold\":{\"type\":\"number\",\"default\":0.05,\"description\":\"press 按住几秒\"},"
 						+ "\"script\":{\"type\":\"array\",\"items\":{\"type\":\"array\"},\"description\":\"按谱面时间按键：[[时间, 键, 按住秒数], …]，时间和 live notes 相同\"},"
 						+ "\"clear\":{\"type\":\"boolean\",\"default\":false,\"description\":\"取消还没按的键并松开所有键\"}}"),
-					Description = "演奏中按键盘（和人按键一样经过游戏的输入）：S D F J K L 点按长按，W E R U I O 滑键，Escape 暂停。立刻返回。" },
+					Description = "演奏中按键盘（和人按键一样经过游戏的输入）：默认 S D F J K L 点按长按，W E R U I O 滑键（改过的看 settings 的 keys），Escape 暂停。立刻返回。演奏设置里等待新键时，press 就是按下那个新键。" },
 				new Tool { Name = "charts", Run = (r, c) => r.Charts(c),
 					Schema = Schema("{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"official\",\"add_official\",\"new\",\"edit\",\"play\",\"import\",\"export\",\"rename\",\"duplicate\",\"delete\",\"check\",\"check_official\"],\"default\":\"list\"},"
 						+ "\"chart\":{\"type\":\"string\",\"description\":\"谱面编号（list 的 id）\"},\"score_id\":{\"type\":\"string\",\"description\":\"约稿谱面编号（official 的 score_id）\"},"
@@ -97,7 +97,8 @@ namespace ReSekai
 						+ "\"use_120fps\":{\"type\":\"boolean\",\"description\":\"120 帧（游戏的选项，手机上有效）\"},"
 						+ "\"note_follows_speed\":{\"type\":\"boolean\",\"description\":\"音符流速跟着变速\"},"
 						+ "\"offset_curves\":{\"type\":\"boolean\",\"description\":\"偏差图样式：true 曲线，false 柱状（分享图跟着它）\"},"
-						+ "\"live_hud\":{\"type\":\"boolean\",\"description\":\"实时偏差面板\"},\"live_hud_side\":{\"type\":\"string\",\"enum\":[\"left\",\"right\"]}}"),
+						+ "\"live_hud\":{\"type\":\"boolean\",\"description\":\"实时偏差面板\"},\"live_hud_side\":{\"type\":\"string\",\"enum\":[\"left\",\"right\"]},"
+						+ "\"keys\":{\"description\":\"电脑上的演奏按键：{\\\"tap\\\":[6 个键],\\\"flick\\\":[6 个键]}，从左到右是 1–6 轨，可以只给一组；\\\"default\\\" 恢复默认。键名如 S、Digit1、Semicolon、Space、LeftShift、Numpad4\"}}"),
 					Description = "读或改演奏设置（游戏自己的设置项，下一局生效）。不给参数就只读。" },
 				new Tool { Name = "results", Run = (r, c) => r.Results(c),
 					Schema = Schema("{\"id\":{\"type\":\"integer\",\"description\":\"歌曲编号：给了就列这首歌各难度的本机最高成绩\"}}"),
@@ -350,17 +351,48 @@ namespace ReSekai
 		{
 			string name = (string)t;
 			if (string.Equals(name, "Esc", StringComparison.OrdinalIgnoreCase)) name = "Escape";
-			if (Enum.TryParse(name, true, out UnityEngine.InputSystem.Key key)
-				&& (Array.IndexOf(SLKeys.TapKeys, key) >= 0 || Array.IndexOf(SLKeys.FlickKeys, key) >= 0 || key == UnityEngine.InputSystem.Key.Escape))
+			if (SLKeys.TryParse(name, out UnityEngine.InputSystem.Key key)
+				&& (SLKeys.IsBound(key) || key == UnityEngine.InputSystem.Key.Escape))
 			{
 				return key;
 			}
-			throw new ArgumentException($"不认识的键 {name}：只能是 S D F J K L、W E R U I O 或 Escape");
+			throw new ArgumentException($"没有用到的键 {name}：只能是 {KeyNames(0)}（点按）、{KeyNames(SLKeys.Lanes)}（滑键）或 Escape");
+		}
+
+		private static string KeyNames(int first) => string.Join(" ", Enumerable.Range(first, SLKeys.Lanes).Select(i => SLKeys.KeyAt(i).ToString()));
+
+		private static JObject KeysJson()
+		{
+			return new JObject { ["tap"] = new JArray(KeyNames(0).Split(' ')), ["flick"] = new JArray(KeyNames(SLKeys.Lanes).Split(' ')) };
+		}
+
+		private static void SetKeys(JToken keys)
+		{
+			if ((keys as JValue)?.Value as string == "default")
+			{
+				SLKeys.ResetKeys();
+				return;
+			}
+			if (!(keys is JObject o)) throw new ArgumentException("keys 是 {\"tap\":[…],\"flick\":[…]} 或 \"default\"");
+			JObject now = KeysJson();
+			string[] Row(string name) => ((o[name] ?? now[name]) as JArray)?.Select(k => (string)k).ToArray() ?? new string[0];
+			string[] tap = Row("tap"), flick = Row("flick");
+			string error = tap.Length != SLKeys.Lanes || flick.Length != SLKeys.Lanes ? $"tap 和 flick 各要 {SLKeys.Lanes} 个键" : SLKeys.SetKeys(tap.Concat(flick).ToArray());
+			if (error != null) throw new ArgumentException(error);
 		}
 
 		private IEnumerator Keys(Call c)
 		{
-			if (LiveController() == null) throw new InvalidOperationException("不在演奏中");
+			if (LiveController() == null)
+			{
+				SLBootDashboard d = Dashboard();
+				if (d == null || !d.BindingKey || c.Args["press"] == null) throw new InvalidOperationException("不在演奏中");
+				if (!SLKeys.TryParse((string)c.Args["press"], out UnityEngine.InputSystem.Key key)) throw new ArgumentException("不认识的键 " + c.Args["press"]);
+				SLKeys.PressOnce(key);
+				yield return new WaitForSecondsRealtime(0.3f);
+				c.Json(new JObject { ["keys"] = KeysJson(), ["waiting"] = d.BindingKey });
+				yield break;
+			}
 			if ((bool?)c.Args["clear"] ?? false) SLKeys.ClearScript();
 			float? now = SLKeys.MusicTime;
 			if (now == null) throw new InvalidOperationException("演奏还没开始");
@@ -389,6 +421,7 @@ namespace ReSekai
 			SLBootDashboard d = Dashboard();
 			LiveSettingData s = d != null ? d.Settings : LiveSettingData.LoadFromStorage();
 			bool changed = false;
+			if (c.Args["keys"] != null) SetKeys(c.Args["keys"]);
 			if (c.Args["play_speed"] != null) SLLaunch.SpeedSetting = (float)c.Args["play_speed"];
 			if (c.Args["live_hud"] != null) SLLiveHud.On = (bool)c.Args["live_hud"];
 			if (c.Args["live_hud_side"] != null) SLLiveHud.Side = (string)c.Args["live_hud_side"] == "right" ? 1 : 0;
@@ -441,7 +474,7 @@ namespace ReSekai
 				["note_effect"] = s.NoteEffect + 1, ["note_hidden"] = Mathf.RoundToInt((1f - s.NoteShowRate) * 100f), ["preview"] = SLPreview.On,
 				["brightness"] = Mathf.RoundToInt(s.Brightness * 100f), ["lane"] = Mathf.RoundToInt(s.LaneTransparent * 100f), ["mirror"] = s.IsMirror,
 				["simultaneous_line"] = s.UseSimultaneousPushingLine, ["fast_late_flick"] = s.IsFastLateFlick, ["changed"] = changed,
-				["live_hud"] = SLLiveHud.On, ["live_hud_side"] = SLLiveHud.Side == 1 ? "right" : "left", ["use_120fps"] = s.Use120FPS, ["note_follows_speed"] = SLLaunch.NoteSpeedFollows, ["offset_curves"] = SLBootDashboard.OffsetCurves, ["refresh_120"] = SLAndroidFiles.RefreshRate(120f, false),
+				["live_hud"] = SLLiveHud.On, ["live_hud_side"] = SLLiveHud.Side == 1 ? "right" : "left", ["keys"] = KeysJson(), ["use_120fps"] = s.Use120FPS, ["note_follows_speed"] = SLLaunch.NoteSpeedFollows, ["offset_curves"] = SLBootDashboard.OffsetCurves, ["refresh_120"] = SLAndroidFiles.RefreshRate(120f, false),
 				["target_fps"] = Application.targetFrameRate, ["refresh_rate"] = Screen.currentResolution.refreshRate,
 				["power"] = SLDeck.Current.Power, ["deck_power"] = SLMock.DeckPower,
 				["skills"] = new JArray(Enumerable.Range(0, SLDeck.Members).Select(i => new JArray(SLDeck.Current.Skills[i], SLDeck.Current.Levels[i]))),
@@ -672,7 +705,7 @@ namespace ReSekai
 				var warnings = new List<string>();
 				List<string> sus = SLSus.RoundTrip(data, warnings);
 				List<string> usc = SLUsc.RoundTrip(data, new List<string>());
-				c.Json(new JObject { ["notes"] = data.NoteList.Count, ["sus_diffs"] = new JArray(sus.ToArray()), ["usc_diffs"] = new JArray(usc.ToArray()), ["warnings"] = new JArray(warnings.ToArray()) });
+				c.Json(new JObject { ["notes"] = NoteAndComboCountInfo.Calculate(data).TotalComboCount, ["sus_diffs"] = new JArray(sus.ToArray()), ["usc_diffs"] = new JArray(usc.ToArray()), ["warnings"] = new JArray(warnings.ToArray()) });
 				yield break;
 			}
 			case "check_official":
@@ -840,7 +873,7 @@ namespace ReSekai
 			{
 				o["music_id"] = model.MusicId;
 				o["difficulty"] = model.Difficulty;
-				o["notes"] = model.MusicScoreMakerData?.NoteList?.Count ?? 0;
+				o["notes"] = NoteAndComboCountInfo.Calculate(model.MusicScoreMakerData).TotalComboCount;
 				o["unsaved"] = model.HasUnsavedChanges();
 			}
 			c.Json(o);

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Sekai.Core.Live;
 using Sekai.Live;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.LowLevel;
@@ -14,7 +16,8 @@ namespace Sekai.SLPlayer
 	/// <summary>
 	/// Keyboard play. The live reads only touches (LiveLogic.OnInput), so a key is a finger on the judgment line.
 	/// The game draws 6 lanes over its 12 judgment lanes: S D F J K L touch and hold the middle of lane 1–6; W E R U I O,
-	/// the keys right above them, flick there (the finger goes down, swipes up in the next frame and lifts).
+	/// the keys right above them, flick there (the finger goes down, swipes up in the next frame and lifts). The player can
+	/// change these twelve (演奏设置 → 其他 → 按键); Esc stays the pause key.
 	/// - Flicks: FlickNote.UpdateDelta only wants a move faster than its threshold; its direction test is
 	///   dot(move, (∓1, 1)) ≥ 0, so a move straight up counts for up, up-left and up-right flicks alike.
 	///   The live drops a touch higher than the bundle's JudgmentOffsetY above the judgment line (GetJudgmentLane with
@@ -28,9 +31,20 @@ namespace Sekai.SLPlayer
 	/// </summary>
 	public sealed class SLKeys : MonoBehaviour
 	{
-		public static readonly Key[] TapKeys = { Key.S, Key.D, Key.F, Key.J, Key.K, Key.L };
+		public const int Lanes = 6;
 
-		public static readonly Key[] FlickKeys = { Key.W, Key.E, Key.R, Key.U, Key.I, Key.O };
+		private const string Pref = "SL_KEYS";
+
+		private static readonly Key[] DefaultKeys = { Key.S, Key.D, Key.F, Key.J, Key.K, Key.L, Key.W, Key.E, Key.R, Key.U, Key.I, Key.O };
+
+		/// <summary>Keys that toggle or belong to the system, and Esc (pause).</summary>
+		private static readonly Key[] Reserved =
+		{
+			Key.None, Key.Escape, Key.LeftMeta, Key.RightMeta, Key.ContextMenu, Key.CapsLock, Key.NumLock, Key.ScrollLock, Key.PrintScreen, Key.Pause,
+			Key.OEM1, Key.OEM2, Key.OEM3, Key.OEM4, Key.OEM5, Key.IMESelected
+		};
+
+		private static Key[] bound;
 
 		private sealed class Finger
 		{
@@ -93,6 +107,142 @@ namespace Sekai.SLPlayer
 			InputSystem.onEvent -= OnInputEvent;
 		}
 
+		// ------------------------------------------------------------------ which keys
+
+		/// <summary>Slots 0–5: the keys that tap and hold lanes 1–6; 6–11: the keys that flick there.</summary>
+		private static Key[] Bound
+		{
+			get
+			{
+				if (bound != null) return bound;
+				string saved = PlayerPrefs.GetString(Pref, string.Empty);
+				if (saved.Length == 0 || ParseKeys(saved.Split(','), out bound) != null) bound = (Key[])DefaultKeys.Clone();
+				return bound;
+			}
+		}
+
+		public static Key KeyAt(int slot) => Bound[slot];
+
+		public static bool IsBound(Key key) => Array.IndexOf(Bound, key) >= 0;
+
+		public static bool IsDefault => Bound.SequenceEqual(DefaultKeys);
+
+		public static bool Bindable(Key key) => Array.IndexOf(Reserved, key) < 0;
+
+		/// <summary>Gives the slot a key. A key another slot has changes places with this one's; returns that slot, or −1.</summary>
+		public static int Bind(int slot, Key key)
+		{
+			int other = Array.IndexOf(Bound, key);
+			if (other == slot) return -1;
+			if (other >= 0) Bound[other] = Bound[slot];
+			Bound[slot] = key;
+			Save();
+			return other;
+		}
+
+		/// <summary>All twelve by name (Input System's), in the order of the slots; returns what is wrong with them, or null when set.</summary>
+		public static string SetKeys(IReadOnlyList<string> names)
+		{
+			string error = ParseKeys(names, out Key[] keys);
+			if (error != null) return error;
+			bound = keys;
+			Save();
+			return null;
+		}
+
+		public static void ResetKeys()
+		{
+			bound = (Key[])DefaultKeys.Clone();
+			PlayerPrefs.DeleteKey(Pref);
+			PlayerPrefs.Save();
+		}
+
+		private static void Save()
+		{
+			PlayerPrefs.SetString(Pref, string.Join(",", bound));
+			PlayerPrefs.Save();
+		}
+
+		private static string ParseKeys(IReadOnlyList<string> names, out Key[] keys)
+		{
+			keys = null;
+			if (names.Count != Lanes * 2) return $"要 {Lanes * 2} 个键，给了 {names.Count} 个";
+			var all = new Key[names.Count];
+			for (int i = 0; i < all.Length; i++)
+			{
+				if (!TryParse(names[i], out all[i])) return $"不认识的键 {names[i]}（例：S、Digit1、Semicolon、Space、LeftShift、Numpad4）";
+				if (!Bindable(all[i])) return $"{names[i]} 不能用";
+				if (Array.IndexOf(all, all[i]) < i) return $"{names[i]} 用了两次";
+			}
+			keys = all;
+			return null;
+		}
+
+		/// <summary>A key by its Input System name; a digit is the one in the top row.</summary>
+		public static bool TryParse(string name, out Key key)
+		{
+			name = (name ?? string.Empty).Trim();
+			if (name.Length == 1 && char.IsDigit(name[0])) name = "Digit" + name;
+			key = Key.None;
+			return name.Length > 0 && char.IsLetter(name[0]) && Enum.TryParse(name, true, out key) && key != Key.None;
+		}
+
+		/// <summary>What to write on the key: its character in the current keyboard layout, or a short name.</summary>
+		public static string Label(Key key)
+		{
+			switch (key)
+			{
+			case Key.Space: return "空格";
+			case Key.Enter: return "回车";
+			case Key.NumpadEnter: return "NumEnt";
+			case Key.Backspace: return "退格";
+			case Key.Tab: return "Tab";
+			case Key.UpArrow: return "↑";
+			case Key.DownArrow: return "↓";
+			case Key.LeftArrow: return "←";
+			case Key.RightArrow: return "→";
+			case Key.LeftShift: return "左Shift";
+			case Key.RightShift: return "右Shift";
+			case Key.LeftCtrl: return "左Ctrl";
+			case Key.RightCtrl: return "右Ctrl";
+			case Key.LeftAlt: return "左Alt";
+			case Key.RightAlt: return "右Alt";
+			case Key.LeftMeta:
+			case Key.RightMeta: return Application.platform == RuntimePlatform.OSXPlayer ? "Command" : "Win";
+			case Key.PageUp: return "PgUp";
+			case Key.PageDown: return "PgDn";
+			case Key.Insert: return "Ins";
+			case Key.Delete: return "Del";
+			case Key.Home: return "Home";
+			case Key.End: return "End";
+			case Key.NumpadDivide: return "Num/";
+			case Key.NumpadMultiply: return "Num*";
+			case Key.NumpadMinus: return "Num-";
+			case Key.NumpadPlus: return "Num+";
+			case Key.NumpadPeriod: return "Num.";
+			case Key.NumpadEquals: return "Num=";
+			}
+			if (key >= Key.Numpad0 && key <= Key.Numpad9) return "Num" + (key - Key.Numpad0);
+			string name = Keyboard.current != null && Bindable(key) ? Keyboard.current[key].displayName : null;
+			return string.IsNullOrEmpty(name) ? key.ToString() : name.Length == 1 ? name.ToUpperInvariant() : name;
+		}
+
+		/// <summary>The key that went down in this frame, or None.</summary>
+		public static Key PressedKey
+		{
+			get
+			{
+				if (Keyboard.current == null) return Key.None;
+				foreach (KeyControl k in Keyboard.current.allKeys)
+				{
+					if (k != null && k.wasPressedThisFrame) return k.keyCode;
+				}
+				return Key.None;
+			}
+		}
+
+		// ------------------------------------------------------------------ playing
+
 		private bool Playing => live != null && live.JustPlayingState && !SLLaunch.Auto;
 
 		private void OnInputEvent(InputEventPtr e, InputDevice device)
@@ -103,11 +253,7 @@ namespace Sekai.SLPlayer
 				live.Pause();
 				return;
 			}
-			for (int lane = 0; lane < TapKeys.Length; lane++)
-			{
-				Edge(kb, TapKeys[lane], lane, false, e);
-				Edge(kb, FlickKeys[lane], lane, true, e);
-			}
+			for (int slot = 0; slot < Bound.Length; slot++) Edge(kb, Bound[slot], slot % Lanes, slot >= Lanes, e);
 		}
 
 		/// <summary>True when the event presses the key, false when it releases it, null when it leaves it as it was.
@@ -129,6 +275,8 @@ namespace Sekai.SLPlayer
 				(f.Start, f.End) = flick ? FlickPath(lane, line) : (line, line);
 				fingers.Add(f);
 				Queue(f, TouchPhase.Began, f.Start);
+				// Space and Return press the button clicked last (the pause button) when they are lane keys.
+				if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null) EventSystem.current.SetSelectedGameObject(null);
 			}
 			else if (pressed == false)
 			{
@@ -157,7 +305,8 @@ namespace Sekai.SLPlayer
 			{
 				screen = InputSystem.AddDevice<Touchscreen>("SekaiSL Keys");
 			}
-			KeepInputInBackground(script.Count > 0 || injected.Count > 0);
+			KeepInputInBackground(script.Count > 0 || injected.Count > 0 || single != Key.None);
+			StepSingle();
 			if (live == null)
 			{
 				if (fingers.Count > 0) foreach (Finger f in fingers.ToArray()) End(f, TouchPhase.Canceled);
@@ -265,6 +414,25 @@ namespace Sekai.SLPlayer
 				instance.script.Add((time + Math.Max(hold, 0.001f), key, false));
 			}
 			instance.script.Sort((a, b) => a.time != b.time ? a.time.CompareTo(b.time) : a.down.CompareTo(b.down));
+		}
+
+		private Key single = Key.None;
+		private int singleFrames;
+
+		/// <summary>One key press outside a live: for the settings page while it waits for a new key.</summary>
+		public static void PressOnce(Key key)
+		{
+			instance.single = key;
+			instance.singleFrames = 0;
+		}
+
+		private void StepSingle()
+		{
+			if (single == Key.None || Keyboard.current == null) return;
+			if (singleFrames == 0) InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(single));
+			else if (singleFrames == 2) InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState());
+			else if (singleFrames > 3) single = Key.None;
+			singleFrames++;
 		}
 
 		public static void ClearScript()

@@ -29,6 +29,22 @@ namespace Sekai.SLPlayer
 		/// <summary>Leaving the app or losing the focus mid-live (not a judgment colour: amber, not the LATE orange).</summary>
 		private static readonly Color InterruptColor = new Color32(0xF2, 0xC9, 0x4C, 0xFF);
 
+		// The colours above (and JudgeColors, WholeColor) are the dark share card's. As marks on the light panel they are
+		// deepened to 3 : 1 against white, hue kept; the greys become the palette's faint text grey. On the card (G.Dark)
+		// these give the colours as they are.
+		private static Color FastMark => Legible(FastColor, 3f);
+		private static Color LateMark => Legible(LateColor, 3f);
+		private static Color JustMark => G.OnSlate ? JustColor : G.TextFaint;
+		private static Color InterruptMark => Legible(InterruptColor, 3f);
+		private static Color WholeMark => G.OnSlate ? WholeColor : G.TextFaint;
+		private static Color JudgeMark(int i) => Legible(JudgeColors[i], 3f);
+
+		/// <summary>
+		/// A faint band or rule over a chart: white on the dark share card; on the light panel the text colour, about twice as
+		/// strong (a wash of navy on white shows about half as much as one of white on the dark).
+		/// </summary>
+		private static Color Wash(float a) => G.OnSlate ? new Color(1f, 1f, 1f, a) : G.Alpha(G.TextColor, Mathf.Min(0.85f, a * 2f));
+
 		private static string EventName(int kind) => kind == SLTiming.Pause ? "暂停" : kind == SLTiming.Left ? "切出" : "打断";
 
 		private string statsKey;
@@ -222,7 +238,7 @@ namespace Sekai.SLPlayer
 			List<SLStats.Entry> all = SLStats.Entries;
 			if (all.Count == 0)
 			{
-				G.Text(view, "还没有成绩：完成一次演奏（不算自动演奏）就会记在这里", 13, G.TextFaint, false, TextAnchor.MiddleCenter);
+				Message(view, "还没有成绩：完成一次演奏（不算自动演奏）就会记在这里");
 				return;
 			}
 			int rows = all.Count + 1;
@@ -246,7 +262,7 @@ namespace Sekai.SLPlayer
 					continue;
 				}
 				string diff = DifficultyLabel(CP.TextUtility.StringToEnum(e.Difficulty, MusicDifficulty.none));
-				G.Line(new Rect(row.x + 14f, row.y + 6f, row.width - 28f, 24f), StatsTitle(e), 14, G.TextColor, on);
+				G.Line(new Rect(row.x + 14f, row.y + 6f, row.width - 28f, 24f), StatsTitle(e), 14, G.TextColor, on, TextAnchor.MiddleLeft, e.ChartId == null ? ReSekaiFont.Game : ReSekaiFont.Ui);
 				string badge = e.AllPerfect ? " · AP" : e.FullCombo ? " · FC" : string.Empty;
 				G.Line(new Rect(row.x + 14f, row.y + 30f, row.width - 28f, 18f), $"{diff} · {e.Plays.Count} 次 · 最高 {e.Best:N0}{badge}", 12, G.TextFaint);
 			}
@@ -380,7 +396,7 @@ namespace Sekai.SLPlayer
 		private void DrawStatsEntry(ref G.Column col, SLStats.Entry e)
 		{
 			string diff = DifficultyLabel(CP.TextUtility.StringToEnum(e.Difficulty, MusicDifficulty.none));
-			Heading(col.Take(24f, 10f), StatsTitle(e), diff + (e.ChartId != null ? " · 自制谱面" : string.Empty));
+			Heading(col.Take(24f, 10f), StatsTitle(e), diff + (e.ChartId != null ? " · 自制谱面" : string.Empty), e.ChartId == null ? ReSekaiFont.Game : ReSekaiFont.Ui);
 			G.Line(col.Take(20f, 10f), $"第一次 {DateTimeOffset.FromUnixTimeMilliseconds(e.Plays[0].At).LocalDateTime:yyyy-MM-dd HH:mm} · 最近 {Ago(e.LastAt)}"
 				+ (e.AllPerfect ? " · 打出过 ALL PERFECT" : e.FullCombo ? " · 打出过 FULL COMBO" : string.Empty), 12, G.TextDim);
 			Rect go = col.Take(40f, 16f);
@@ -425,18 +441,20 @@ namespace Sekai.SLPlayer
 		{
 			SLTiming.Summary s = d.Sum;
 			statsTimingY = col.Y;
-			Rect top = col.Take(30f, 10f);
+			// 32 high: a segmented choice's cells are 8 lower than it, and its text (12, drawn at 14) is cut below about 24.
+			const float toolHeight = 32f;
+			Rect top = col.Take(toolHeight, 10f);
 			int timedPlays = d.Plays.Count(p => p.Timed > 0);
 			if (timedPlays > 1)
 			{
 				// One play (the newest, or the one picked in the list below) or the last plays together.
 				float sw = Mathf.Min(260f, top.width * 0.58f);
 				string[] scopes = { "这一局", $"最近 {Mathf.Min(timedPlays, StatsPooledPlays)} 局叠加" };
-				int picked = G.Segmented(new Rect(top.xMax - sw, top.y, sw, 30f), scopes, statsPooled ? 1 : 0, 12);
+				int picked = G.Segmented(new Rect(top.xMax - sw, top.y, sw, toolHeight), scopes, statsPooled ? 1 : 0, 12);
 				if (picked >= 0) statsPooled = picked == 1;
 				top.width -= sw + 10f;
 			}
-			Heading(new Rect(top.x, top.y + 3f, top.width, 24f), "判定偏差", "正 = FAST，负 = LATE");
+			Heading(new Rect(top.x, top.y + (toolHeight - 24f) / 2f, top.width, 24f), "判定偏差", "正 = FAST，负 = LATE");
 			if (s.N == 0)
 			{
 				G.Line(col.Take(22f, 16f), "还没有可算偏差的按键：要有按下的音符（这个版本之前的演奏和自动演奏没有记录）", 13, G.TextDim);
@@ -468,45 +486,46 @@ namespace Sekai.SLPlayer
 				}
 			}
 			bool curves = entry != null && OffsetCurves;
-			Rect head = col.Take(24f, 6f);
+			bool tools = entry != null || windowed;
+			Rect head = col.Take(tools ? toolHeight : 24f, 6f);
 			if (entry != null)
 			{
 				float sw = Mathf.Min(120f, head.width * 0.35f);
-				int style = G.Segmented(new Rect(head.xMax - sw, head.y, sw, 24f), OffsetStyles, curves ? 1 : 0, 12);
+				int style = G.Segmented(new Rect(head.xMax - sw, head.y, sw, head.height), OffsetStyles, curves ? 1 : 0, 12);
 				if (style >= 0) OffsetCurves = style == 1;
 				head.width -= sw + 8f;
 			}
 			if (windowed)
 			{
-				float bw = G.ButtonWidth("看全曲", ReSekaiIcon.Fit, 12, 24f);
-				if (G.Button(new Rect(head.xMax - bw, head.y, bw, 24f), "看全曲", ReSekaiIcon.Fit, G.Look.Panel, false, null, null, 12)) SetSongView(d, d.End, 0f, 0f);
+				float bw = G.ButtonWidth("看全曲", ReSekaiIcon.Fit, 12, head.height);
+				if (G.Button(new Rect(head.xMax - bw, head.y, bw, head.height), "看全曲", ReSekaiIcon.Fit, G.Look.Panel, false, null, null, 12)) SetSongView(d, d.End, 0f, 0f);
 				head.width -= bw + 8f;
 			}
-			Heading(head, "偏差分布", caption);
+			Heading(new Rect(head.x, head.y + (head.height - 24f) / 2f, head.width, 24f), "偏差分布", caption);
 			int misses = windowed ? WindowMisses(d, songView0, songView1) : d.Misses;
 			if (curves)
 			{
-				var marks = new List<Swatch> { Swatch.Dot(JudgeColors[0], "PERFECT"), Swatch.Dot(JudgeColors[1], "GREAT"), Swatch.Dot(JudgeColors[2], "GOOD"),
-					Swatch.Dot(JudgeColors[3], "BAD"), Swatch.Box(G.CutColor, "MISS"), Swatch.Rule(G.TextColor, "平均"), Swatch.Box(new Color(1f, 1f, 1f, 0.16f), "±σ") };
+				var marks = new List<Swatch> { Swatch.Dot(JudgeMark(0), "PERFECT"), Swatch.Dot(JudgeMark(1), "GREAT"), Swatch.Dot(JudgeMark(2), "GOOD"),
+					Swatch.Dot(JudgeMark(3), "BAD"), Swatch.Box(G.CutColor, "MISS"), Swatch.Rule(G.TextColor, "平均"), Swatch.Box(Wash(0.16f), "±σ") };
 				EventSwatches(marks, d);
-				Legend(col.Take(18f, 8f), marks.ToArray());
+				Legend(ref col, marks.ToArray());
 				DrawOffsetCurves(col.Take(240f, 8f), d, range, histKey, offsets, sum, misses, windowed);
 				DrawScrubber(col.Take(32f, 18f), d);
 			}
 			else
 			{
-				Legend(col.Take(18f, 8f), Swatch.Box(FastColor, "按早"), Swatch.Box(LateColor, "按晚"), Swatch.Box(JustColor, "正好"),
-					Swatch.Rule(G.TextColor, "平均"), Swatch.Box(new Color(1f, 1f, 1f, 0.16f), "95% 的音符"), Swatch.Box(new Color(1f, 1f, 1f, 0.08f), "底色 = 点按的判定区间"));
+				Legend(ref col, Swatch.Box(FastMark, "按早"), Swatch.Box(LateMark, "按晚"), Swatch.Box(JustMark, "正好"),
+					Swatch.Rule(G.TextColor, "平均"), Swatch.Box(Wash(0.16f), "95% 的音符"), Swatch.Box(Wash(0.08f), "底色 = 点按的判定区间"));
 				DrawHistogram(col.Take(150f, 18f), histKey, offsets, sum, range, misses);
 			}
 
 			if (entry != null && !curves)
 			{
 				Heading(col.Take(24f, 6f), "偏差在歌曲中的分布", Application.isMobilePlatform ? "双指缩放" : "Ctrl + 滚轮缩放");
-				var swatches = new List<Swatch> { Swatch.Dot(FastColor, "按早"), Swatch.Dot(LateColor, "按晚"), Swatch.Rule(G.TextColor, "平均"),
-					Swatch.Box(new Color(1f, 1f, 1f, 0.16f), "95% 的音符"), Swatch.Box(G.CutColor, "MISS") };
+				var swatches = new List<Swatch> { Swatch.Dot(FastMark, "按早"), Swatch.Dot(LateMark, "按晚"), Swatch.Rule(G.TextColor, "平均"),
+					Swatch.Box(Wash(0.16f), "95% 的音符"), Swatch.Box(G.CutColor, "MISS") };
 				EventSwatches(swatches, d);
-				Legend(col.Take(18f, 8f), swatches.ToArray());
+				Legend(ref col, swatches.ToArray());
 				DrawSongTime(ChartCard(col.Take(190f, 8f)), d, range, false);
 				DrawScrubber(col.Take(32f, 18f), d);
 			}
@@ -514,7 +533,7 @@ namespace Sekai.SLPlayer
 			if (d.Trend.Count > 1)
 			{
 				Heading(col.Take(24f, 6f), "每次演奏的平均偏差", "左旧右新");
-				Legend(col.Take(18f, 8f), Swatch.Dot(FastColor, "平均偏早"), Swatch.Dot(LateColor, "平均偏晚"), Swatch.Rule(G.TextDim, "95% 置信区间"));
+				Legend(ref col, Swatch.Dot(FastMark, "平均偏早"), Swatch.Dot(LateMark, "平均偏晚"), Swatch.Rule(G.TextDim, "95% 置信区间"));
 				DrawTrend(col.Take(130f, 18f), d);
 			}
 		}
@@ -522,7 +541,7 @@ namespace Sekai.SLPlayer
 		private static void EventSwatches(List<Swatch> swatches, StatsData d)
 		{
 			if (d.Events.Any(x => x.kind == SLTiming.Pause)) swatches.Add(Swatch.Dash(G.TextDim, "暂停"));
-			if (d.Events.Any(x => x.kind != SLTiming.Pause)) swatches.Add(Swatch.Rule(InterruptColor, "切出 / 打断"));
+			if (d.Events.Any(x => x.kind != SLTiming.Pause)) swatches.Add(Swatch.Rule(InterruptMark, "切出 / 打断"));
 		}
 
 		/// <summary>Half the width of the offset axis: the notes within about 3σ, the PERFECT window, 30–150 ms.</summary>
@@ -587,8 +606,8 @@ namespace Sekai.SLPlayer
 				{
 					float x0 = at(Mathf.Clamp(a, lo, hi)), x1 = at(Mathf.Clamp(b, lo, hi));
 					if (Mathf.Abs(x1 - x0) < 0.5f) continue;
-					if (horizontal) plot.Box(0f, x0, extent, x1, new Color(1f, 1f, 1f, alpha));
-					else plot.Box(x0, 0f, x1, extent, new Color(1f, 1f, 1f, alpha));
+					if (horizontal) plot.Box(0f, x0, extent, x1, Wash(alpha));
+					else plot.Box(x0, 0f, x1, extent, Wash(alpha));
 				}
 			}
 			// Beyond BAD: no judgment (a miss).
@@ -596,8 +615,8 @@ namespace Sekai.SLPlayer
 			{
 				if (b <= a) continue;
 				float x0 = at(a), x1 = at(b);
-				if (horizontal) plot.Box(0f, x0, extent, x1, new Color(1f, 1f, 1f, 0.1f));
-				else plot.Box(x0, 0f, x1, extent, new Color(1f, 1f, 1f, 0.1f));
+				if (horizontal) plot.Box(0f, x0, extent, x1, Wash(0.1f));
+				else plot.Box(x0, 0f, x1, extent, Wash(0.1f));
 			}
 		}
 
@@ -613,14 +632,14 @@ namespace Sekai.SLPlayer
 				{
 					float x0 = plot.x + at(Mathf.Clamp(a, lo, hi)), x1 = plot.x + at(Mathf.Clamp(b, lo, hi));
 					if (x1 - x0 < G.Measure(WindowNames[k], 10) + 6f) continue;
-					G.Text(new Rect(x0, plot.y + 2f, x1 - x0, 14f), WindowNames[k], 10, new Color(1f, 1f, 1f, 0.28f), false, TextAnchor.MiddleCenter);
+					G.Text(new Rect(x0, plot.y + 2f, x1 - x0, 14f), WindowNames[k], 10, G.TextFaint, false, TextAnchor.MiddleCenter);
 				}
 			}
 		}
 
 		private static Color OffsetColor(float ms, float alpha = 1f)
 		{
-			Color c = ms > SLTiming.JustHalfMs ? FastColor : ms < -SLTiming.JustHalfMs ? LateColor : JustColor;
+			Color c = ms > SLTiming.JustHalfMs ? FastMark : ms < -SLTiming.JustHalfMs ? LateMark : JustMark;
 			c.a = alpha;
 			return c;
 		}
@@ -628,7 +647,7 @@ namespace Sekai.SLPlayer
 		/// <summary>The card a chart sits on; returns the plot area inside its axis labels.</summary>
 		private static Rect ChartCard(Rect r)
 		{
-			G.Round(r, 10f, G.Raised);
+			G.Card(r);
 			return new Rect(r.x + 52f, r.y + 12f, r.width - 66f, r.height - 34f);
 		}
 
@@ -706,13 +725,17 @@ namespace Sekai.SLPlayer
 		{
 			if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text)) return;
 			float x = plot.x + f * plot.width;
-			G.Fill(new Rect(x - 0.5f, plot.y, 1f, plot.height), new Color(1f, 1f, 1f, 0.6f));
+			G.Fill(new Rect(x - 0.5f, plot.y, 1f, plot.height), Wash(0.3f));
 			float w = Mathf.Min(G.Measure(text, 12) + 18f, plot.width);
 			float left = Mathf.Clamp(x - w / 2f, plot.x, plot.xMax - w);
-			Rect box = new Rect(left, plot.y + 2f, w, 22f);
-			G.Round(box, 6f, new Color(0.12f, 0.14f, 0.19f, 0.97f));
-			G.RoundOutline(box, 6f, 1f, G.HairlineStrong);
-			G.Line(new Rect(box.x + 9f, box.y, box.width - 18f, box.height), text, 12, G.TextColor);
+			ReadoutBox(new Rect(left, plot.y + 2f, w, 22f), text);
+		}
+
+		/// <summary>A chart's readout: a slate tip like the kit's tooltips, white text.</summary>
+		private static void ReadoutBox(Rect box, string text)
+		{
+			G.Round(box, 6f, G.SlateDeep);
+			using (G.Slate()) G.Line(new Rect(box.x + 9f, box.y, box.width - 18f, box.height), text, 12, G.TextColor);
 		}
 
 		private string windowKey;
@@ -773,7 +796,7 @@ namespace Sekai.SLPlayer
 				Func<float, float> X = ms => (ms + range) / (range * 2f) * W;
 				SLTiming.Summary s = sum;
 				DrawWindowBands(histPlot, X, -range, range, H, false);
-				histPlot.Box(X(s.Mean - 1.96f * s.Sd), 0f, X(s.Mean + 1.96f * s.Sd), H, new Color(1f, 1f, 1f, 0.07f));
+				histPlot.Box(X(s.Mean - 1.96f * s.Sd), 0f, X(s.Mean + 1.96f * s.Sd), H, Wash(0.07f));
 				float bw = W / bins;
 				for (int i = 0; i < bins; i++)
 				{
@@ -781,7 +804,7 @@ namespace Sekai.SLPlayer
 					float x0 = i * bw, h = Mathf.Max(1f, H * counts[i] / max);
 					histPlot.Box(x0 + (bw > 4f ? 0.5f : 0f), H - h, x0 + bw - (bw > 4f ? 0.5f : 0f), H, OffsetColor(-range + (i + 0.5f) * binMs));
 				}
-				histPlot.Box(X(0f) - 0.5f, 0f, X(0f) + 0.5f, H, new Color(1f, 1f, 1f, 0.25f));
+				histPlot.Box(X(0f) - 0.5f, 0f, X(0f) + 0.5f, H, Wash(0.25f));
 				if (s.N > 0) histPlot.Box(X(s.Mean) - 1f, 0f, X(s.Mean) + 1f, H, G.TextColor);
 				histPlot.Apply();
 			}
@@ -909,7 +932,7 @@ namespace Sekai.SLPlayer
 				float x = plot.x + (t - v0) / span * plot.width;
 				string name = EventName(kind);
 				float tw = G.Measure(name, 10) + 6f;
-				G.Text(new Rect(Mathf.Clamp(x + 3f, plot.x, plot.xMax - tw), plot.yMax - 22f, tw, 14f), name, 10, kind == SLTiming.Pause ? G.TextDim : InterruptColor);
+				G.Text(new Rect(Mathf.Clamp(x + 3f, plot.x, plot.xMax - tw), plot.yMax - 22f, tw, 14f), name, 10, kind == SLTiming.Pause ? G.TextDim : Legible(InterruptColor, 4.5f));
 			}
 			if (!judged) OffsetAxis(plot, range);
 			XLabel(plot, plot.x, Clock(v0, span), TextAnchor.UpperLeft);
@@ -955,8 +978,8 @@ namespace Sekai.SLPlayer
 			{
 				if (t < v0 || t > v1) continue;
 				float x = X(t);
-				if (kind == SLTiming.Pause) p.Dashed(x, 0f, x, H, new Color(1f, 1f, 1f, 0.45f));
-				else p.Box(x - 1f, 0f, x + 1f, H, InterruptColor);
+				if (kind == SLTiming.Pause) p.Dashed(x, 0f, x, H, Wash(0.45f));
+				else p.Box(x - 1f, 0f, x + 1f, H, InterruptMark);
 			}
 			// The band and the mean, one sample per pixel column (whole pixels, so the faint band has no seams).
 			int cols = Mathf.Max(2, p.Pixels);
@@ -969,11 +992,13 @@ namespace Sekai.SLPlayer
 				weights[c] = v.weight;
 				if (v.weight < 3f) continue;
 				float hi = judged ? v.mean + (v.hi - v.mean) / 1.96f : v.hi, lo = judged ? v.mean - (v.hi - v.mean) / 1.96f : v.lo;
-				p.Box(c * W / cols, Y(hi), (c + 1) * W / cols, Y(lo), new Color(1f, 1f, 1f, judged ? 0.1f : 0.08f));
+				p.Box(c * W / cols, Y(hi), (c + 1) * W / cols, Y(lo), Wash(judged ? 0.1f : 0.08f));
 			}
-			p.Box(0f, Y(0f) - 0.5f, W, Y(0f) + 0.5f, new Color(1f, 1f, 1f, 0.25f));
-			Color perfect = JudgeColors[0];
-			perfect.a = 0.35f;
+			p.Box(0f, Y(0f) - 0.5f, W, Y(0f) + 0.5f, Wash(0.25f));
+			Color perfect = JudgeMark(0);
+			perfect.a = G.OnSlate ? 0.35f : 0.5f;
+			// A ring under the other judgments' dots, of the ground they lie on (dark on the share card, white on the panel).
+			Color halo = G.OnSlate ? new Color(0.04f, 0.05f, 0.08f, 0.9f) : G.Alpha(G.PanelColor, 0.9f);
 			for (int pass = judged ? 0 : 1; pass < 2; pass++)
 			{
 				foreach (SLTiming.Data t in d.Notes)
@@ -998,8 +1023,8 @@ namespace Sekai.SLPlayer
 						}
 						else if (pass == 1)
 						{
-							p.Dot(x, Y(t.O[i]), dot * 1.5f + 1f, new Color(0.04f, 0.05f, 0.08f, 0.9f));
-							p.Dot(x, Y(t.O[i]), dot * 1.5f, JudgeColors[Mathf.Clamp(4 - t.R[i], 0, 4)]);
+							p.Dot(x, Y(t.O[i]), dot * 1.5f + 1f, halo);
+							p.Dot(x, Y(t.O[i]), dot * 1.5f, JudgeMark(Mathf.Clamp(4 - t.R[i], 0, 4)));
 						}
 					}
 				}
@@ -1046,12 +1071,9 @@ namespace Sekai.SLPlayer
 			string side = hi <= 0 ? "晚" : lo >= 0 ? "早" : "约";
 			string text = $"{side} {Mathf.Min(Mathf.Abs(lo), Mathf.Abs(hi))}–{Mathf.Max(Mathf.Abs(lo), Mathf.Abs(hi))} ms：{n} 个（{(float)n / offsets.Count:P1}）";
 			float y = dens.y + OffsetY(Mathf.Clamp(lo + 1, -range, range), range, dens.height);
-			G.Fill(new Rect(dens.x, y - 0.5f, dens.width, 1f), new Color(1f, 1f, 1f, 0.6f));
+			G.Fill(new Rect(dens.x, y - 0.5f, dens.width, 1f), Wash(0.3f));
 			float w = G.Measure(text, 12) + 18f;
-			Rect box = new Rect(dens.x, y > dens.center.y ? y - 28f : y + 6f, w, 22f);
-			G.Round(box, 6f, new Color(0.12f, 0.14f, 0.19f, 0.97f));
-			G.RoundOutline(box, 6f, 1f, G.HairlineStrong);
-			G.Line(new Rect(box.x + 9f, box.y, box.width - 18f, box.height), text, 12, G.TextColor);
+			ReadoutBox(new Rect(dens.x, y > dens.center.y ? y - 28f : y + 6f, w, 22f), text);
 		}
 
 		/// <summary>A smooth count of offsets on a 1 ms grid from −range to range (Gaussian, σ 3 ms), adding up to 1.</summary>
@@ -1090,20 +1112,22 @@ namespace Sekai.SLPlayer
 			float peak = Mathf.Max(1e-6f, Mathf.Max(a.Max(), b?.Max() ?? 0f)), reach = W - 4f;
 			int rows = Mathf.Max(2, Mathf.RoundToInt((H - 8f) * p.Scale));
 			float px = -1f, py = 0f;
+			// The spread's fill: half the accent on the dark share card; on the light panel's card the deepened accent, stronger.
+			Color spread = G.OnSlate ? G.Accent(0.5f) : G.Alpha(G.AccentFill, 0.75f);
 			for (int k = 0; k < rows; k++)
 			{
 				float y0 = k / p.Scale, y1 = (k + 1) / p.Scale, y = (y0 + y1) / 2f;
 				float ms = range - y / (H - 8f) * range * 2f;
 				float va = DensityAt(a, ms);
-				if (va > 0f) p.Box(W - va / peak * reach, y0, W, y1, G.Accent(0.5f));
+				if (va > 0f) p.Box(W - va / peak * reach, y0, W, y1, spread);
 				if (b == null) continue;
 				float x = W - DensityAt(b, ms) / peak * reach;
-				if (px >= 0f) p.Line(px, py, x, y, WholeColor, 1.5f);
+				if (px >= 0f) p.Line(px, py, x, y, WholeMark, 1.5f);
 				px = x;
 				py = y;
 			}
-			p.Box(0f, Y(0f) - 0.5f, W, Y(0f) + 0.5f, new Color(1f, 1f, 1f, 0.25f));
-			if (whole.HasValue && whole.Value.N > 0) p.Dashed(0f, Y(whole.Value.Mean), W, Y(whole.Value.Mean), WholeColor, 4f, 3f, 1f);
+			p.Box(0f, Y(0f) - 0.5f, W, Y(0f) + 0.5f, Wash(0.25f));
+			if (whole.HasValue && whole.Value.N > 0) p.Dashed(0f, Y(whole.Value.Mean), W, Y(whole.Value.Mean), WholeMark, 4f, 3f, 1f);
 			if (s.N > 0) p.Box(0f, Y(s.Mean) - 1f, W, Y(s.Mean) + 1f, G.TextColor);
 		}
 
@@ -1119,9 +1143,9 @@ namespace Sekai.SLPlayer
 				// Above its rule, or below when the whole song's mean sits just above.
 				bool below = wy < y && y - wy < lh;
 				MeanLabel(new Rect(dens.x + 3f, below ? y + 2f : y - lh - 1f, dens.width - 3f, lh), s, size, G.TextColor);
-				MeanLabel(new Rect(dens.x + 3f, wy >= y ? wy + 2f : wy - lh - 1f, dens.width - 3f, lh), whole.Value, size, WholeColor);
+				MeanLabel(new Rect(dens.x + 3f, wy >= y ? wy + 2f : wy - lh - 1f, dens.width - 3f, lh), whole.Value, size, WholeMark);
 			}
-			if (misses > 0) G.Text(new Rect(dens.x, dens.yMax - lh - 8f, dens.width - 3f, lh), "MISS " + misses, size, G.CutColor, false, TextAnchor.MiddleRight);
+			if (misses > 0) G.Text(new Rect(dens.x, dens.yMax - lh - 8f, dens.width - 3f, lh), "MISS " + misses, size, Legible(G.CutColor, 4.5f), false, TextAnchor.MiddleRight);
 		}
 
 		private static void MeanLabel(Rect r, SLTiming.Summary s, int size, Color ink)
@@ -1173,7 +1197,7 @@ namespace Sekai.SLPlayer
 				break;
 			}
 			if (e.type != EventType.Repaint) return;
-			G.Round(track, 8f, G.Raised);
+			G.Round(track, 8f, G.TrackColor);
 			// The smoothed mean along the whole song, faint, so the bar shows where the timing drifts.
 			if (d.Mean != null)
 			{
@@ -1187,7 +1211,7 @@ namespace Sekai.SLPlayer
 				}
 			}
 			G.Round(win, 6f, G.Accent(0.22f));
-			G.RoundOutline(win, 6f, 1.5f, G.AccentColor);
+			G.RoundOutline(win, 6f, 2f, G.AccentLight);
 			string label = $"{Clock(songView0, span)} – {Clock(songView1, span)}";
 			if (win.width > G.Measure(label, 11, false, ReSekaiFont.Mono) + 10f)
 			{
@@ -1219,7 +1243,7 @@ namespace Sekai.SLPlayer
 				float W = plot.width, H = plot.height;
 				Func<float, float> Y = ms => (1f - (Mathf.Clamp(ms, -range, range) + range) / (range * 2f)) * H;
 				float step = W / slots;
-				trendPlot.Box(0f, Y(0f) - 0.5f, W, Y(0f) + 0.5f, new Color(1f, 1f, 1f, 0.25f));
+				trendPlot.Box(0f, Y(0f) - 0.5f, W, Y(0f) + 0.5f, Wash(0.25f));
 				for (int i = 0; i < plays.Count; i++)
 				{
 					SLStats.Play p = plays[i];
@@ -1258,7 +1282,7 @@ namespace Sekai.SLPlayer
 		private void DrawRateSection(ref G.Column col, List<SLStats.Play> plays, string key)
 		{
 			Heading(col.Take(24f, 6f), "PERFECT 率", null);
-			Legend(col.Take(18f, 8f), Swatch.Box(JudgeColors[0], "PERFECT"), Swatch.Box(JudgeColors[1], "GREAT"));
+			Legend(ref col, Swatch.Box(JudgeMark(0), "PERFECT"), Swatch.Box(JudgeMark(1), "GREAT"));
 			DrawRateChart(col.Take(160f, 18f), plays, key);
 		}
 
@@ -1299,14 +1323,14 @@ namespace Sekai.SLPlayer
 				float W = plot.width, H = plot.height, step = W / slots, bw = Mathf.Min(34f, step - 3f);
 				foreach (float v in RateTicks)
 				{
-					if (Nines(v) >= bottom) ratePlot.Box(0f, Y(v) - 0.5f, W, Y(v) + 0.5f, new Color(1f, 1f, 1f, 0.07f));
+					if (Nines(v) >= bottom) ratePlot.Box(0f, Y(v) - 0.5f, W, Y(v) + 0.5f, Wash(0.07f));
 				}
 				for (int i = 0; i < plays.Count; i++)
 				{
 					SLStats.Play p = plays[i];
 					float x0 = i * step + (step - bw) / 2f, yp = Mathf.Min(H - 2f, Y(p.PerfectRate)), yg = Y(PerfectGreatRate(p));
-					ratePlot.Box(x0, yp, x0 + bw, H, JudgeColors[0]);
-					if (yg < yp - 1.5f) ratePlot.Box(x0, yg, x0 + bw, yp - 1f, JudgeColors[1]);
+					ratePlot.Box(x0, yp, x0 + bw, H, JudgeMark(0));
+					if (yg < yp - 1.5f) ratePlot.Box(x0, yg, x0 + bw, yp - 1f, JudgeMark(1));
 				}
 				ratePlot.Apply();
 			}
@@ -1339,33 +1363,63 @@ namespace Sekai.SLPlayer
 			public static Swatch Dash(Color c, string label) => new Swatch { Kind = 3, Color = c, Label = label };
 		}
 
-		private static void Legend(Rect r, params Swatch[] items)
+		/// <summary>
+		/// A chart's legend, taken from the column: on one line of 18 when its swatches fit, else on as many as they need (a
+		/// narrow column wraps it rather than leaving the last swatches out).
+		/// </summary>
+		private static void Legend(ref G.Column col, params Swatch[] items)
 		{
-			if (Event.current.type != EventType.Repaint) return;
-			float x = r.x, y = r.center.y;
+			const float lineHeight = 18f, lineGap = 2f;
+			int lines = 1;
+			float x = 0f;
 			foreach (Swatch s in items)
 			{
 				float tw = G.Measure(s.Label, 12);
-				if (x + 18f + tw > r.xMax) break;
-				switch (s.Kind)
+				if (x > 0f && x + 18f + tw > col.W)
 				{
-				case 0:
-					G.Fill(new Rect(x, y - 5f, 10f, 10f), s.Color);
-					break;
-				case 1:
-					G.Round(new Rect(x + 1f, y - 4f, 8f, 8f), 4f, s.Color);
-					break;
-				case 2:
-					G.Fill(new Rect(x, y - 1f, 12f, 2f), s.Color);
-					break;
-				default:
-					G.Fill(new Rect(x, y - 0.5f, 4f, 1f), s.Color);
-					G.Fill(new Rect(x + 7f, y - 0.5f, 4f, 1f), s.Color);
-					break;
+					lines++;
+					x = 0f;
 				}
-				G.Text(new Rect(x + 16f, r.y, tw + 4f, r.height), s.Label, 12, G.TextDim);
 				x += 16f + tw + 14f;
 			}
+			Rect area = col.Take(lines * lineHeight + (lines - 1) * lineGap, 8f);
+			if (Event.current.type != EventType.Repaint) return;
+			x = area.x;
+			float top = area.y;
+			foreach (Swatch s in items)
+			{
+				float tw = G.Measure(s.Label, 12);
+				if (x > area.x && x + 18f + tw > area.xMax)
+				{
+					x = area.x;
+					top += lineHeight + lineGap;
+				}
+				DrawSwatch(new Rect(x, top, tw, lineHeight), s);
+				x += 16f + tw + 14f;
+			}
+		}
+
+		/// <summary>One swatch of a legend and its name, from the left of <paramref name="r"/> (as wide as the name).</summary>
+		private static void DrawSwatch(Rect r, Swatch s)
+		{
+			float x = r.x, y = r.center.y;
+			switch (s.Kind)
+			{
+			case 0:
+				G.Fill(new Rect(x, y - 5f, 10f, 10f), s.Color);
+				break;
+			case 1:
+				G.Round(new Rect(x + 1f, y - 4f, 8f, 8f), 4f, s.Color);
+				break;
+			case 2:
+				G.Fill(new Rect(x, y - 1f, 12f, 2f), s.Color);
+				break;
+			default:
+				G.Fill(new Rect(x, y - 0.5f, 4f, 1f), s.Color);
+				G.Fill(new Rect(x + 7f, y - 0.5f, 4f, 1f), s.Color);
+				break;
+			}
+			G.Text(new Rect(x + 16f, r.y, r.width + 4f, r.height), s.Label, 12, G.TextDim);
 		}
 
 		/// <summary>A row of figures, wrapping to two per row when narrow.</summary>
@@ -1382,7 +1436,7 @@ namespace Sekai.SLPlayer
 			for (int i = 0; i < tiles.Length; i++)
 			{
 				Rect t = new Rect(area.x + (i % perRow) * (tw + gap), area.y + (i / perRow) * (th + gap), tw, th);
-				G.Round(t, 10f, G.Raised);
+				G.Card(t);
 				G.Line(new Rect(t.x + 12f, t.y + 8f, t.width - 24f, 16f), tiles[i].label, 12, G.TextDim);
 				G.Line(new Rect(t.x + 12f, t.y + 25f, t.width - 24f, 24f), tiles[i].value, 18, G.TextColor, true);
 				if (tiles[i].note != null) G.Line(new Rect(t.x + 12f, t.y + 49f, t.width - 24f, 16f), tiles[i].note, 11, G.TextFaint);
@@ -1430,7 +1484,7 @@ namespace Sekai.SLPlayer
 			}
 			if (Event.current.type == EventType.Repaint && (picked || hover && p.Timed > 0))
 			{
-				G.Round(new Rect(line.x - 6f, line.y, line.width + 6f, line.height), 6f, picked ? G.Accent(0.18f) : new Color(1f, 1f, 1f, down ? 0.08f : 0.04f));
+				G.Round(new Rect(line.x - 6f, line.y, line.width + 6f, line.height), 6f, picked ? G.Accent(0.18f) : down ? G.Colors.Press : G.Colors.Hover);
 			}
 			G.Line(line,
 				$"{when}  {p.Score,9:N0}  {badge}  P {p.Perfect} GR {p.Great} GD {p.Good} B {p.Bad} M {p.Miss}  {p.PerfectRate:P1}{ap}{timing}{speed}{stops}", 12, G.TextColor, false, TextAnchor.MiddleLeft, ReSekaiFont.Mono);

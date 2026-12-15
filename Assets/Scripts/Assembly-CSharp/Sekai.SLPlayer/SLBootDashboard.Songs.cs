@@ -90,8 +90,7 @@ namespace Sekai.SLPlayer
 		/// <summary>A dialog's frame over the darkened page, with its title; true when it was closed.</summary>
 		private static bool DialogFrame(Rect panel, float head, string title)
 		{
-			G.Round(panel, 16f, G.PanelColor);
-			G.RoundOutline(panel, 16f, 1f, G.HairlineStrong);
+			G.FloatingPanel(panel, 20f);
 			G.Line(new Rect(panel.x + 24f, panel.y, panel.width - 100f, head), title, 17, G.TextColor, true);
 			return G.Button(new Rect(panel.xMax - 52f, panel.y + (head - 36f) / 2f, 36f, 36f), null, ReSekaiIcon.Close, G.Look.Ghost, false, "关闭");
 		}
@@ -122,14 +121,14 @@ namespace Sekai.SLPlayer
 			void Field(Rect r, string label, string id, ref string value, int max, string hint, bool number = false)
 			{
 				float lw = Mathf.Min(76f, r.width * 0.32f);
-				G.Text(new Rect(r.x, r.y, lw, r.height), label, 13, G.TextDim);
+				FitLabel(new Rect(r.x, r.y, lw - 4f, r.height), label, 13, G.TextDim);
 				value = G.TextField(new Rect(r.x + lw, r.y, r.width - lw, r.height), id, value, max, hint, ReSekaiIcon.None, number ? ReSekaiFont.Mono : ReSekaiFont.Ui);
 			}
 
 			void File(Rect r, string label, string path, string had, bool audio)
 			{
-				float lw = Mathf.Min(76f, r.width * 0.32f), bw = 84f;
-				G.Text(new Rect(r.x, r.y, lw, r.height), label, 13, G.TextDim);
+				float lw = Mathf.Min(76f, r.width * 0.32f), bw = Mathf.Max(84f, G.ButtonWidth("选择", ReSekaiIcon.Folder, 13, r.height));
+				FitLabel(new Rect(r.x, r.y, lw - 4f, r.height), label, 13, G.TextDim);
 				string name = path != null ? Path.GetFileName(path) : had;
 				G.Line(new Rect(r.x + lw + 2f, r.y, r.width - lw - bw - 14f, r.height), name ?? (audio ? "mp3、ogg 或 wav" : "png 或 jpg，没有也可以"), 13, name != null ? G.TextColor : G.TextFaint);
 				if (G.Button(new Rect(r.xMax - bw, r.y, bw, r.height), "选择", ReSekaiIcon.Folder, G.Look.Outline, false, null, null, 13)) PickSongFile(audio);
@@ -321,15 +320,17 @@ namespace Sekai.SLPlayer
 			GUI.enabled = was && ready && !launcher.Busy;
 			Rect r = col.Take(40f, 8f);
 			float w = (r.width - 8f) / 2f;
+			// Too narrow for the icon and the longest name: the names alone.
+			bool icons = G.ButtonWidth("谱面信息和导出", ReSekaiIcon.Upload, 13, r.height) <= w;
 			bool row = GUI.enabled;
 			GUI.enabled = row && chart != null;
-			if (G.Button(new Rect(r.x, r.y, w, r.height), "编辑这个谱面", ReSekaiIcon.Pencil, G.Look.Line)) launcher.Status = OpenEditor(chart, 0, null, 0) ?? launcher.Status;
+			if (G.Button(new Rect(r.x, r.y, w, r.height), "编辑这个谱面", icons ? ReSekaiIcon.Pencil : ReSekaiIcon.None, G.Look.Line)) launcher.Status = OpenEditor(chart, 0, null, 0) ?? launcher.Status;
 			GUI.enabled = row;
-			if (G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "新建空白谱面", ReSekaiIcon.Plus, G.Look.Line)) launcher.Status = OpenEditor(null, song.Id, "none", song.Id) ?? launcher.Status;
+			if (G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "新建空白谱面", icons ? ReSekaiIcon.Plus : ReSekaiIcon.None, G.Look.Line)) launcher.Status = OpenEditor(null, song.Id, "none", song.Id) ?? launcher.Status;
 			r = col.Take(40f, 16f);
-			if (G.Button(new Rect(r.x, r.y, w, r.height), "歌曲信息", ReSekaiIcon.Music, G.Look.Line, false, "改歌名、音频、封面、BPM 和音乐起点，或删除")) OpenSongForm(song);
+			if (G.Button(new Rect(r.x, r.y, w, r.height), "歌曲信息", icons ? ReSekaiIcon.Music : ReSekaiIcon.None, G.Look.Line, false, "改歌名、音频、封面、BPM 和音乐起点，或删除")) OpenSongForm(song);
 			GUI.enabled = row && chart != null;
-			if (G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "谱面信息和导出", ReSekaiIcon.Upload, G.Look.Line))
+			if (G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "谱面信息和导出", icons ? ReSekaiIcon.Upload : ReSekaiIcon.None, G.Look.Line))
 			{
 				tab = Tab.Charts;
 				chartId = chart.Id;
@@ -362,7 +363,7 @@ namespace Sekai.SLPlayer
 				SLCharts.SaveInfo(e);
 			}
 			int now = Array.IndexOf(SLPack.Difficulties, SLPack.NormalDifficulty(e.Difficulty));
-			int pick = G.Segmented(col.Take(36f, 18f), InfoDifficulties, now, 12);
+			int pick = WrappedSegmented(ref col, InfoDifficulties, now, 12, null, G.SegmentedHeight, 18f);
 			if (pick >= 0 && pick != now)
 			{
 				e.Difficulty = SLPack.Difficulties[pick];
@@ -399,7 +400,8 @@ namespace Sekai.SLPlayer
 		private void DrawSongPick()
 		{
 			SongPick p = songPick;
-			const float pad = 24f, rowHeight = 50f;
+			// Rows of the kit's least list-row height, and the gap under each.
+			const float pad = 24f, rowHeight = G.ListRowMinHeight + 4f;
 			bool compact = launcher.Compact;
 			float head = compact ? 46f : 56f, foot = compact ? 52f : 64f;
 			Rect full = G.Area;
@@ -415,14 +417,14 @@ namespace Sekai.SLPlayer
 			}
 			var col = new G.Column(panel.x + pad, panel.y + head, panel.width - pad * 2f);
 			G.Line(col.Take(20f, 8f), Path.GetFileName(p.Path) + " · " + p.Why, 12, G.TextDim);
-			p.Search = G.TextField(col.Take(compact ? 38f : 42f, 8f), "sl-pick-search", p.Search, 40, "搜歌名、译名、别名、作者、ID", ReSekaiIcon.Search);
+			p.Search = G.TextField(col.Take(compact ? 38f : 42f, 8f), "sl-pick-search", p.Search, 40, SearchHint(col.W), ReSekaiIcon.Search);
 			if (p.For != p.Search)
 			{
 				p.For = p.Search;
 				p.Shown = FindMusics(p.Search);
 				p.Scroll = Vector2.zero;
 			}
-			Rect view = new Rect(col.X, col.Y, panel.xMax - 12f - col.X, panel.yMax - foot - 52f - col.Y);
+			Rect view = new Rect(col.X, col.Y, panel.xMax - 12f - col.X, panel.yMax - foot - G.SegmentedHeight - 16f - col.Y);
 			if (!p.Located)
 			{
 				p.Located = true;
@@ -440,12 +442,12 @@ namespace Sekai.SLPlayer
 				if (Event.current.type != EventType.Repaint) continue;
 				string number = SLSongs.IsOwn(m.id) ? "自制" : m.id.ToString();
 				G.Text(new Rect(row.xMax - 60f, row.y, 50f, row.height), number, 12, G.TextFaint, false, TextAnchor.MiddleRight, false, ReSekaiFont.Mono);
-				G.Line(new Rect(row.x + 56f, row.y, row.width - 124f, row.height), m.music.title, 14, G.TextColor, on);
+				G.Line(new Rect(row.x + 56f, row.y, row.width - 124f, row.height), m.music.title, 14, G.TextColor, on, TextAnchor.MiddleLeft, ReSekaiFont.Game);
 			}
 			G.EndScroll();
 
 			int now = Array.IndexOf(Difficulties, p.Difficulty);
-			int pick = G.Segmented(new Rect(panel.x + pad, panel.yMax - foot - 44f, panel.width - pad * 2f, 36f), InfoDifficulties, now, 12);
+			int pick = G.Segmented(new Rect(panel.x + pad, panel.yMax - foot - G.SegmentedHeight - 8f, panel.width - pad * 2f, G.SegmentedHeight), InfoDifficulties, now, 12);
 			if (pick >= 0) p.Difficulty = Difficulties[pick];
 			Rect bar = new Rect(panel.x + pad, panel.yMax - foot, panel.width - pad * 2f, foot);
 			G.Fill(new Rect(panel.x + 1f, bar.y, panel.width - 2f, 1f), G.Hairline);
@@ -460,7 +462,7 @@ namespace Sekai.SLPlayer
 				launcher.Run("导入谱面", false, ct => ImportFile(p.Path, p.MusicId, p.Difficulty.ToString(), p.Temporary, ct)).Forget();
 			}
 			GUI.enabled = able;
-			if (chosen != null) G.Line(buttons.Rest(), chosen.music.title, 13, G.TextDim);
+			if (chosen != null) G.Line(buttons.Rest(), chosen.music.title, 13, G.TextDim, false, TextAnchor.MiddleLeft, ReSekaiFont.Game);
 			GUI.enabled = was;
 		}
 	}

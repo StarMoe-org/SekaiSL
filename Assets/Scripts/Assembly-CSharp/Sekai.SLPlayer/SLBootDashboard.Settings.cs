@@ -6,6 +6,7 @@ using UnityEngine;
 using ReSekai;
 using Sekai.Live;
 using G = ReSekai.ReSekaiGui;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace Sekai.SLPlayer
 {
@@ -28,6 +29,8 @@ namespace Sekai.SLPlayer
 			settingsOpen = true;
 			settingsPage = page;
 			settingsScroll = Vector2.zero;
+			bindSlot = -1;
+			bindNote = null;
 			GUIUtility.keyboardControl = 0;
 		}
 
@@ -73,20 +76,21 @@ namespace Sekai.SLPlayer
 			if (body.width < 620f)
 			{
 				// A narrow window: the groups over the settings.
-				var top = new G.Row(new Rect(body.x + pad, body.y + pad, body.width - pad * 2f, 38f), 8f);
-				if (G.Button(top.Left(38f), null, ReSekaiIcon.Back, G.Look.Line, false, "返回")) CloseSettings();
+				const float topHeight = G.ControlHeight;
+				var top = new G.Row(new Rect(body.x + pad, body.y + pad, body.width - pad * 2f, topHeight), 8f);
+				if (G.Button(top.Left(topHeight), null, ReSekaiIcon.Back, G.Look.Line, false, "返回")) CloseSettings();
 				int page = G.Segmented(top.Rest(), SettingPages, settingsPage, 13);
 				if (page >= 0 && page != settingsPage) OpenSettings(page);
-				content = new Rect(body.x + pad, body.y + pad + 50f, body.width - pad - rightPad, body.height - pad - 50f);
+				content = new Rect(body.x + pad, body.y + pad + topHeight + 12f, body.width - pad - rightPad, body.height - pad - topHeight - 12f);
 			}
 			else
 			{
 				float navWidth = compact ? 128f : 188f;
 				var nav = new G.Column(body.x + pad, body.y + pad, navWidth);
-				if (G.Button(nav.Take(compact ? 36f : 40f, compact ? 10f : 16f), "返回", ReSekaiIcon.Back, G.Look.Line, false, null, null, 14)) CloseSettings();
+				if (G.Button(nav.Take(G.ControlHeight, compact ? 10f : 16f), "返回", ReSekaiIcon.Back, G.Look.Line, false, null, null, 14)) CloseSettings();
 				for (int i = 0; i < SettingPages.Length; i++)
 				{
-					Rect row = nav.Take(compact ? 40f : 46f, 4f);
+					Rect row = nav.Take(G.ListRowMinHeight, 4f);
 					bool on = i == settingsPage;
 					if (G.ListRow(row, on, 0x5E70 + i) && !on) OpenSettings(i);
 					G.Text(new Rect(row.x + 16f, row.y, row.width - 20f, row.height), SettingPages[i], 15, on ? G.TextColor : G.TextDim, on);
@@ -325,7 +329,7 @@ namespace Sekai.SLPlayer
 		{
 			Rect r = col.Take(44f, 6f);
 			float labelWidth = Mathf.Min(120f, r.width * 0.3f);
-			G.Text(new Rect(r.x, r.y, labelWidth, r.height), label, 14, G.TextColor);
+			FitLabel(new Rect(r.x, r.y, labelWidth - 6f, r.height), label, 14, G.TextColor);
 			int before = Mathf.RoundToInt(volume * 100f);
 			int now = Mathf.RoundToInt(G.Slider(new Rect(r.x + labelWidth, r.center.y - 12f, r.width - labelWidth - 56f, 24f), before, 0f, 100f));
 			G.Text(new Rect(r.xMax - 48f, r.y, 48f, r.height), now.ToString(), 15, G.TextColor, true, TextAnchor.MiddleRight, false, ReSekaiFont.Mono);
@@ -377,8 +381,11 @@ namespace Sekai.SLPlayer
 		/// <summary>The game's four test buttons (OptionNoteSetting: タップ, フリック, ロング, トレース).</summary>
 		private void DrawTapTest(Rect r)
 		{
-			float labelWidth = Mathf.Min(120f, r.width * 0.4f);
-			G.Text(new Rect(r.x, r.y, labelWidth, r.height), "试听音效", 14, G.TextColor);
+			// ButtonRow shares its width out evenly; a button shows its name whole with 12 to spare.
+			float widest = 0f;
+			foreach (string t in TapTests) widest = Mathf.Max(widest, G.Measure(t, 13));
+			float labelWidth = LabelColumn(r.width, "试听音效", TapTests.Length * (widest + 12f) + 6f * (TapTests.Length - 1));
+			FitLabel(new Rect(r.x, r.y, labelWidth - 6f, r.height), "试听音效", 14, G.TextColor);
 			switch (G.ButtonRow(new Rect(r.x + labelWidth, r.y + 2f, r.width - labelWidth, r.height - 4f), TapTests))
 			{
 			case 0:
@@ -492,39 +499,125 @@ namespace Sekai.SLPlayer
 			if (Stepper(r, "演奏速度 ×", ref speed, BGMPlayer.MinStretchSpeed, BGMPlayer.MaxStretchSpeed, 0.05f, "F2")) SLLaunch.SpeedSetting = speed;
 		}
 
-		private static void DrawKeys(ref G.Column col)
+		// The lane key being changed (SLKeys' slots), or −1; the frame the keys were last drawn in.
+		private int bindSlot = -1;
+		private int bindDrawn;
+		private string bindNote;
+
+		/// <summary>The settings page waits for a key.</summary>
+		public bool BindingKey => bindSlot >= 0;
+
+		private static string SlotName(int slot) => (slot < SLKeys.Lanes ? "点按 " : "滑键 ") + (slot % SLKeys.Lanes + 1);
+
+		/// <summary>The player's lane keys, as they lie on the keyboard: the flicks above the taps. Click one, then press its new key.</summary>
+		private void DrawKeys(ref G.Column col)
 		{
-			Heading(col.Take(24f, 8f), "按键", "鼠标也能打：点按、按住，拖动是滑键");
-			KeyRow(col.Take(24f, 2f), "S D F J K L", "点按、长按，对应 6 条轨道");
-			KeyRow(col.Take(24f, 2f), "W E R U I O", "滑键：按那条轨道正上方的键");
-			KeyRow(col.Take(24f, 2f), "Esc", "暂停");
+			bindDrawn = Time.frameCount;
+			if (bindSlot >= 0) ReSekaiInput.NoteTyping(); // the arrows, Return and Esc belong to the key being set
+			Rect head = col.Take(24f, 12f);
+			float reset = SLKeys.IsDefault ? 0f : G.ButtonWidth("恢复默认", ReSekaiIcon.None, 13, 30f);
+			Heading(new Rect(head.x, head.y, head.width - reset - 8f, head.height), "按键", "点一个键，再按新的键");
+			if (reset > 0f && G.Button(new Rect(head.xMax - reset, head.y - 3f, reset, 30f), "恢复默认", ReSekaiIcon.None, G.Look.Line, false, "点按 S D F J K L，滑键 W E R U I O", null, 13))
+			{
+				SLKeys.ResetKeys();
+				bindSlot = -1;
+				bindNote = null;
+			}
+			// The same width for both names, so the keys of a lane stand over each other; in a narrow column the names go above the keys.
+			const string flicks = "滑键", taps = "点按、长按";
+			const float need = SLKeys.Lanes * (50f + KeyGap) - KeyGap;
+			float labelWidth = LabelColumn(col.W, taps, need);
+			if (col.W - labelWidth < need) labelWidth = 0f;
+			KeyCaps(ref col, flicks, SLKeys.Lanes, labelWidth);
+			KeyCaps(ref col, taps, 0, labelWidth);
+			string note = bindNote ?? (bindSlot >= 0 ? $"按下「{SlotName(bindSlot)}」的新键，Esc 取消" : "从左到右是第 1–6 条轨道，Esc 暂停\n鼠标也能打：点按、按住，拖动是滑键");
+			G.Paragraph(col.Take(G.ParagraphHeight(note, 12, col.W), 8f), note, 12, bindSlot >= 0 || bindNote != null ? G.TextColor : G.TextFaint);
 		}
 
-		private static void KeyRow(Rect r, string keys, string what)
+		private const float KeyGap = 6f;
+
+		/// <summary>Six keys beside their name (a label width of 0: under it).</summary>
+		private void KeyCaps(ref G.Column col, string label, int first, float labelWidth)
 		{
-			G.Text(new Rect(r.x, r.y, 112f, r.height), keys, 14, G.TextColor, true);
-			G.Line(new Rect(r.x + 116f, r.y, r.width - 116f, r.height), what, 13, G.TextDim);
+			if (labelWidth <= 0f) FitLabel(col.Take(20f, 4f), label, 13, G.TextDim);
+			Rect r = col.Take(G.ControlHeight, 8f);
+			if (labelWidth > 0f) FitLabel(new Rect(r.x, r.y, labelWidth - 6f, r.height), label, 14, G.TextColor);
+			float w = (r.width - labelWidth - KeyGap * (SLKeys.Lanes - 1)) / SLKeys.Lanes;
+			for (int i = 0; i < SLKeys.Lanes; i++)
+			{
+				int slot = first + i;
+				bool waiting = slot == bindSlot;
+				var cap = new Rect(r.x + labelWidth + i * (w + KeyGap), r.y, w, r.height);
+				if (G.Button(cap, waiting ? "…" : null, ReSekaiIcon.None, G.Look.Panel, waiting, SlotName(slot), null, 18))
+				{
+					bindSlot = waiting ? -1 : slot;
+					bindNote = null;
+				}
+				if (!waiting) KeyCapText(cap, SLKeys.Label(SLKeys.KeyAt(slot)));
+			}
+		}
+
+		/// <summary>A key's name, whole in any cap: smaller the longer it is. Punctuation is drawn larger, as on a keyboard.</summary>
+		private static void KeyCapText(Rect cap, string text)
+		{
+			if (Event.current.type != EventType.Repaint) return;
+			bool sign = text.Length == 1 && (char.IsPunctuation(text[0]) || char.IsSymbol(text[0])) && text[0] < 0x80;
+			int size = sign ? 20 : 15;
+			while (size > 10 && G.Measure(text, size, sign) > cap.width - 12f) size--;
+			G.Text(cap, text, size, G.TextColor, sign, TextAnchor.MiddleCenter);
+		}
+
+		/// <summary>Takes the key pressed for the picked slot.</summary>
+		private void TickKeyBinding()
+		{
+			if (bindSlot < 0) return;
+			if (Time.frameCount - bindDrawn > 2)
+			{
+				bindSlot = -1; // the page is gone
+				return;
+			}
+			Key key = SLKeys.PressedKey;
+			if (key == Key.None) return;
+			if (key == Key.Escape)
+			{
+				bindSlot = -1;
+				bindNote = null;
+				return;
+			}
+			if (!SLKeys.Bindable(key))
+			{
+				bindNote = $"{SLKeys.Label(key)} 不能用来演奏，换一个键；Esc 取消";
+				return;
+			}
+			int other = SLKeys.Bind(bindSlot, key);
+			bindNote = other >= 0 ? $"{SLKeys.Label(key)} 原来是「{SlotName(other)}」，两个键互换了" : null;
+			bindSlot = -1;
 		}
 
 		// ------------------------------------------------------------------ controls
 
 		private static bool SwitchRow(Rect r, string label, bool value, Action<bool> set)
 		{
-			G.Text(new Rect(r.x, r.y, r.width - 60f, r.height), label, 14, G.TextColor);
+			FitLabel(new Rect(r.x, r.y, r.width - 60f, r.height), label, 14, G.TextColor);
 			bool now = G.Switch(new Rect(r.xMax - 44f, r.center.y - 12f, 44f, 24f), value, label.GetHashCode());
 			if (now == value) return false;
 			set(now);
 			return true;
 		}
 
+		/// <summary>How wide a stepper's value box is: its longest value (at <paramref name="min"/> or <paramref name="max"/>) and margins, at least <paramref name="least"/>.</summary>
+		private static float ValueWidth(float min, float max, string format, float least) =>
+			Mathf.Max(least, Mathf.Ceil(Mathf.Max(G.Measure(min.ToString(format), 15, false, ReSekaiFont.Mono), G.Measure(max.ToString(format), 15, false, ReSekaiFont.Mono))) + 20f);
+
 		/// <summary>A value with − and + buttons (the game's numeric selectors work the same way).</summary>
 		private static bool Stepper(Rect r, string label, ref float value, float min, float max, float step, string format)
 		{
 			var row = new G.Row(r, 6f);
-			Rect plus = row.FromRight(44f, 38f);
-			Rect text = row.FromRight(70f, 38f);
-			Rect minus = row.FromRight(44f, 38f);
-			G.Text(row.Rest(), label, 14, G.TextColor);
+			float h = Mathf.Min(G.ControlHeight, r.height);
+			Rect plus = row.FromRight(44f, h);
+			Rect text = row.FromRight(ValueWidth(min, max, format, 70f), h);
+			Rect minus = row.FromRight(44f, h);
+			FitLabel(row.Rest(), label, 14, G.TextColor);
 			G.Round(text, 10f, G.Raised);
 			G.Text(text, value.ToString(format), 15, G.TextColor, true, TextAnchor.MiddleCenter, false, ReSekaiFont.Mono);
 			float before = value;
@@ -539,28 +632,44 @@ namespace Sekai.SLPlayer
 
 		/// <summary>
 		/// A value with − and + buttons for each step size, as the game's numeric dialogs have them: on one line when the column
-		/// is wide enough, else the buttons below.
+		/// is wide enough, else the buttons on a line below, else (a phone's narrow column) the − buttons on one line and the
+		/// + buttons on the next. Every button is at least as wide as its widest label needs (−0.01).
 		/// </summary>
 		private static bool FineStepper(ref G.Column col, string label, ref float value, float min, float max, float[] steps, string format)
 		{
-			const float gap = 6f, valueWidth = 78f, smallest = 46f;
-			int n = steps.Length * 2;
+			const float gap = 6f;
+			float h = G.ControlHeight;
+			int k = steps.Length, n = k * 2;
+			float valueWidth = ValueWidth(min, max, format, 78f);
+			float smallest = 0f;
+			foreach (float s in steps)
+			{
+				string digits = s.ToString("0.##");
+				smallest = Mathf.Max(smallest, G.ButtonWidth("−" + digits, ReSekaiIcon.None, 13, h, null, ReSekaiIcon.None, null, false, 8f),
+					G.ButtonWidth("+" + digits, ReSekaiIcon.None, 13, h, null, ReSekaiIcon.None, null, false, 8f));
+			}
 			bool oneLine = col.W >= G.Measure(label, 14) + 12f + valueWidth + n * (smallest + gap);
-			Rect head = col.Take(oneLine ? 44f : 38f, oneLine ? 8f : 6f);
-			G.Text(head, label, 14, G.TextColor);
-			Rect buttons = oneLine ? new Rect(head.xMax - valueWidth - n * (smallest + gap), head.y + 3f, n * (smallest + gap) + valueWidth, 38f) : col.Take(38f, 10f);
-			float width = oneLine ? smallest : (buttons.width - gap * (n - 1)) / n;
-			Rect text = oneLine ? new Rect(buttons.x + steps.Length * (smallest + gap), buttons.y, valueWidth, buttons.height) : new Rect(head.xMax - valueWidth, head.y + 2f, valueWidth, head.height - 4f);
+			bool split = !oneLine && (col.W - gap * (n - 1)) / n < smallest;
+			Rect head = col.Take(oneLine ? 44f : h, oneLine ? 8f : 6f);
+			FitLabel(new Rect(head.x, head.y, oneLine ? head.width : head.width - valueWidth - 8f, head.height), label, 14, G.TextColor);
+			Rect buttons = oneLine ? new Rect(head.xMax - valueWidth - n * (smallest + gap), head.y + (head.height - h) / 2f, n * (smallest + gap) + valueWidth, h)
+				: col.Take(h, split ? gap : 10f);
+			Rect plusLine = split ? col.Take(h, 10f) : buttons;
+			int perLine = split ? k : n;
+			float width = oneLine ? smallest : (buttons.width - gap * (perLine - 1)) / perLine;
+			Rect text = oneLine ? new Rect(buttons.x + k * (smallest + gap), buttons.y, valueWidth, buttons.height) : new Rect(head.xMax - valueWidth, head.y + 2f, valueWidth, head.height - 4f);
 			G.Round(text, 10f, G.Raised);
 			G.Text(text, value.ToString(format), 15, G.TextColor, true, TextAnchor.MiddleCenter, false, ReSekaiFont.Mono);
 			float now = value;
 			for (int i = 0; i < n; i++)
 			{
 				// Largest to smallest, then smallest to largest: −1 −0.1 −0.01 +0.01 +0.1 +1.
-				bool minus = i < steps.Length;
+				bool minus = i < k;
 				float step = steps[minus ? i : n - 1 - i];
-				float x = buttons.x + i * (width + gap) + (oneLine && !minus ? valueWidth + gap : 0f);
-				if (G.Button(new Rect(x, buttons.y, width, buttons.height), (minus ? "−" : "+") + step.ToString("0.##"), ReSekaiIcon.None, G.Look.Panel, false, null, null, 13))
+				Rect line = split && !minus ? plusLine : buttons;
+				int at = split && !minus ? i - k : i;
+				float x = line.x + at * (width + gap) + (oneLine && !minus ? valueWidth + gap : 0f);
+				if (G.Button(new Rect(x, line.y, width, line.height), (minus ? "−" : "+") + step.ToString("0.##"), ReSekaiIcon.None, G.Look.Panel, false, null, null, 13))
 				{
 					now = Mathf.Clamp(Mathf.Round((value + (minus ? -step : step)) * 100f) / 100f, min, max);
 				}
@@ -597,13 +706,17 @@ namespace Sekai.SLPlayer
 		{
 			if (Event.current.type != EventType.Repaint) return;
 			G.Round(r, 12f, G.Raised);
+			bool picture = line != null && lineBackground != null;
 			if (line != null)
 			{
 				Rect inner = new Rect(r.x + 1f, r.y + 1f, r.width - 2f, r.height - 2f);
 				if (lineBackground != null) GUI.DrawTexture(inner, lineBackground, UnityEngine.ScaleMode.ScaleAndCrop, true, 0f, G.Tint(Color.white), 0f, 11f);
 				GUI.DrawTexture(inner, line, UnityEngine.ScaleMode.ScaleToFit, true, 0f, G.Tint(new Color(1f, 1f, 1f, alpha)), 0f, 0f);
 			}
-			G.Text(new Rect(r.x + 10f, r.y + 4f, r.width - 20f, 20f), label, 12, G.TextDim);
+			// On the game's piece of lane the name is white with the kit's shade (it reads on any picture).
+			Rect name = new Rect(r.x + 10f, r.y + 4f, r.width - 20f, 20f);
+			if (picture) G.ShadowText(name, label, 12, Color.white);
+			else G.Text(name, label, 12, G.TextDim);
 		}
 
 		/// <summary>
@@ -641,10 +754,21 @@ namespace Sekai.SLPlayer
 
 		private static readonly string[] NoteEffects = { "标准", "小巧" };
 
+		/// <summary>
+		/// The label column of a settings row: the usual one (rows line up) unless that leaves the control less than it
+		/// needs; then the label gives way, down to its own measured width.
+		/// </summary>
+		private static float LabelColumn(float rowWidth, string label, float controlNeed)
+		{
+			float usual = Mathf.Min(120f, rowWidth * 0.4f);
+			if (rowWidth - usual >= controlNeed) return usual;
+			return Mathf.Clamp(rowWidth - controlNeed, Mathf.Min(G.Measure(label, 14) + 12f, usual), usual);
+		}
+
 		private static int Choice(Rect r, string label, int value, string[] labels)
 		{
-			float labelWidth = Mathf.Min(120f, r.width * 0.4f);
-			G.Text(new Rect(r.x, r.y, labelWidth, r.height), label, 14, G.TextColor);
+			float labelWidth = LabelColumn(r.width, label, SegmentedNeed(labels, 14));
+			FitLabel(new Rect(r.x, r.y, labelWidth - 6f, r.height), label, 14, G.TextColor);
 			Rect seg = new Rect(r.x + labelWidth, r.y + 2f, r.width - labelWidth, r.height - 4f);
 			int picked = G.Segmented(seg, labels, Mathf.Clamp(value, 0, labels.Length - 1), 14);
 			return picked >= 0 ? picked : value;

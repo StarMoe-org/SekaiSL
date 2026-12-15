@@ -25,7 +25,7 @@ namespace Sekai.SLPlayer
 
 			Rect r = col.Take(44f, 2f);
 			float labelWidth = Mathf.Min(120f, r.width * 0.4f);
-			G.Text(new Rect(r.x, r.y, labelWidth, r.height), "综合力", 14, G.TextColor);
+			FitLabel(new Rect(r.x, r.y, labelWidth - 6f, r.height), "综合力", 14, G.TextColor);
 			if (powerText == null) powerText = set.Power > 0 ? set.Power.ToString() : string.Empty;
 			string typed = G.TextField(new Rect(r.x + labelWidth, r.y + 2f, r.width - labelWidth, r.height - 4f), "sl-deck-power", powerText, 7,
 				"自动 " + SLMock.DeckPower.ToString("N0"), ReSekaiIcon.None, ReSekaiFont.Mono);
@@ -47,7 +47,7 @@ namespace Sekai.SLPlayer
 			G.Line(col.Take(18f, 4f), "每个技能放一张有这个技能的卡；和成员有关的技能（同组合人数、角色等级等）按放进去的卡计算", 12, G.TextFaint);
 			if (set.Power > 0 || set.Skills.Any(s => s != 0) || set.Levels.Any(l => l != 0))
 			{
-				Rect reset = col.Take(36f, 6f);
+				Rect reset = col.Take(G.ControlHeight, 6f);
 				if (G.Button(new Rect(reset.x, reset.y, Mathf.Min(180f, reset.width), reset.height), "恢复默认卡组", ReSekaiIcon.None, G.Look.Outline))
 				{
 					set.Power = 0;
@@ -69,10 +69,11 @@ namespace Sekai.SLPlayer
 
 			Rect r = col.Take(44f, 4f);
 			float labelWidth = Mathf.Min(120f, r.width * 0.4f);
-			G.Text(new Rect(r.x, r.y, labelWidth, r.height), "技能 · " + MemberNames[i], 14, G.TextColor);
+			FitLabel(new Rect(r.x, r.y, labelWidth - 6f, r.height), "技能 · " + MemberNames[i], 14, G.TextColor);
 			string text = SkillKind(skill) + (set.Skills[i] == 0 ? "（默认）" : string.Empty) + " · " + SLDeck.Describe(skill, level);
-			if (G.Button(new Rect(r.x + labelWidth, r.y + 2f, r.width - labelWidth, r.height - 4f), G.Fit(text, r.width - labelWidth - 52f, 13),
-				ReSekaiIcon.None, G.Look.Panel, false, text, null, 13, ReSekaiIcon.ChevronRight))
+			// The kit's button cuts the text to its room itself and then shows the whole of it as the tip.
+			if (G.Button(new Rect(r.x + labelWidth, r.y + 2f, r.width - labelWidth, r.height - 4f), text,
+				ReSekaiIcon.None, G.Look.Panel, false, null, null, 13, ReSekaiIcon.ChevronRight))
 			{
 				deckPick = i;
 				deckPickScroll = Vector2.zero;
@@ -107,7 +108,8 @@ namespace Sekai.SLPlayer
 		{
 			SLDeck.Settings set = SLDeck.Current;
 			int i = deckPick;
-			const float row = 44f, head = 52f;
+			// Rows of the kit's least list-row height, and the gap under each.
+			const float row = G.ListRowMinHeight + 4f, head = 52f;
 			var choices = SLDeck.Choices;
 			Rect full = G.Area;
 			float w = Mathf.Min(620f, full.width - 32f);
@@ -120,8 +122,7 @@ namespace Sekai.SLPlayer
 				e.Use();
 				return;
 			}
-			G.Round(panel, 16f, G.Raised);
-			G.RoundOutline(panel, 16f, 1f, G.HairlineStrong);
+			G.FloatingPanel(panel, 20f);
 			G.Text(new Rect(panel.x + 20f, panel.y, panel.width - 80f, head), "选择技能 · " + MemberNames[i], 16, G.TextColor, true);
 			if (G.Button(new Rect(panel.xMax - 48f, panel.y + 10f, 36f, 32f), null, ReSekaiIcon.Close, G.Look.Ghost, false, "关闭"))
 			{

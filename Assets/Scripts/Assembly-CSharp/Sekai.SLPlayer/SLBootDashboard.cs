@@ -170,6 +170,8 @@ namespace Sekai.SLPlayer
 		private void Update()
 		{
 			if (Input.GetKeyDown(KeyCode.Escape) && spinId == 0 && !CloseOnTop()) launcher.Back();
+			TickKeyBinding();
+			if (ready && !launcher.Busy) SLCharts.RecountOne();
 			if (ready && !launcher.Busy && songsVersion != SLSongs.Version) BuildMusicList();
 			TickSpin();
 			TickVolumes();
@@ -190,6 +192,7 @@ namespace Sekai.SLPlayer
 			}
 			else if (songPick != null) CloseSongPick();
 			else if (filterOpen) filterOpen = false;
+			else if (bindSlot >= 0) bindSlot = -1;
 			else if (settingsOpen) CloseSettings();
 			else return false;
 			return true;
@@ -537,12 +540,29 @@ namespace Sekai.SLPlayer
 		}
 
 		/// <summary>The colours of the game's clear-status icons (Sprites/icon_clear, icon_fullCombo, icon_allPerfect: top and bottom).</summary>
-		private static readonly Color MarkNone = G.Hex(0x4A4C6E), MarkClear = G.Hex(0xFDD03E), MarkFc = G.Hex(0xFE96F8), MarkApTop = G.Hex(0xEBA3FA), MarkApBottom = G.Hex(0x22EBD2);
+		private static readonly Color MarkClear = G.Hex(0xFDD03E), MarkFc = G.Hex(0xFE96F8), MarkApTop = G.Hex(0xEBA3FA), MarkApBottom = G.Hex(0x22EBD2);
+
+		/// <summary>Not cleared: the light neutral of the palette in force (the game's slate icon would be a hole on white).</summary>
+		private static Color MarkNone => G.Colors.Edge;
+
+		private static readonly Dictionary<(Color, float), Color> legible = new Dictionary<(Color, float), Color>();
+
+		/// <summary>
+		/// One of the app's own bright colours (a difficulty, a judgment, FAST / LATE) made to stand <paramref name="ratio"/> : 1
+		/// against white, its hue kept: 4.5 for text, 3 for a mark or a ground of white text (G.Readable, kept: it is worked out
+		/// step by step). On slate and on the dark share card it is the colour as it is.
+		/// </summary>
+		private static Color Legible(Color c, float ratio)
+		{
+			if (G.OnSlate) return c;
+			if (!legible.TryGetValue((c, ratio), out Color deep)) legible[(c, ratio)] = deep = G.Readable(c, ratio);
+			return deep;
+		}
 
 		/// <summary>
 		/// The song's difficulties (EASY … APPEND) as a row of diamonds from <paramref name="left"/>, coloured like the
-		/// game's clear-status icons (UIPartsMusicDifficultyClearStatus): slate = not cleared, yellow = CLEAR, pink = FULL
-		/// COMBO, pink over cyan = ALL PERFECT.
+		/// game's clear-status icons (UIPartsMusicDifficultyClearStatus): a light neutral = not cleared, yellow = CLEAR, pink =
+		/// FULL COMBO, pink over cyan = ALL PERFECT.
 		/// </summary>
 		private static void DrawDifficultyMarks(float left, float y, MasterMusicAll m)
 		{
@@ -672,7 +692,7 @@ namespace Sekai.SLPlayer
 			bool was = GUI.enabled;
 			GUI.enabled = was && ready;
 			DrawTabs(col.Take(compact ? 34f : 36f, 12f));
-			if (tab == Tab.Charts) DrawChartListActions(col.Take(compact ? 38f : 40f, 12f));
+			if (tab == Tab.Charts) DrawChartListActions(col.Take(G.ControlHeight, 12f));
 			Rect view = new Rect(col.X, col.Y, rect.xMax - col.X - 6f, rect.yMax - col.Y - (compact ? 8f : 14f));
 			if (tab == Tab.Charts) DrawChartList(view, col.W);
 			else if (tab == Tab.Stats) DrawStatsList(view, col.W);
@@ -680,9 +700,11 @@ namespace Sekai.SLPlayer
 			GUI.enabled = was;
 		}
 
-		private const float FavoriteWidth = 92f;
+		/// <summary>收藏 as wide as its longer state (已收藏, drawn bold), so it does not move when clicked; at least the old 92.</summary>
+		private static float FavoriteWidth(float height) => Mathf.Max(92f, G.ButtonWidth("收藏", ReSekaiIcon.Star, 13, height),
+			G.ButtonWidth("已收藏", ReSekaiIcon.StarFilled, 13, height, null, ReSekaiIcon.None, null, true));
 
-		private const float MvWidth = 92f;
+		private static float MvWidth(float height) => Mathf.Max(92f, G.ButtonWidth("看 MV", ReSekaiIcon.Play, 13, height));
 
 		/// <summary>看 MV: on Android, for a song with a 3D MV (MusicCategory.mv, the songs SekaiMV lists).</summary>
 		private static bool HasMv(MasterMusicAll music) =>
@@ -711,12 +733,14 @@ namespace Sekai.SLPlayer
 		/// <summary>The buttons at the right of the song's header: 试听, 看 MV, 收藏; returns where they begin.</summary>
 		private float DrawSongButtons(float right, float y, float height, MasterMusicAll music)
 		{
-			float x = right - FavoriteWidth;
-			DrawFavorite(new Rect(x, y, FavoriteWidth, height), music.id);
+			float favorite = FavoriteWidth(height);
+			float x = right - favorite;
+			DrawFavorite(new Rect(x, y, favorite, height), music.id);
 			if (HasMv(music))
 			{
-				x -= MvWidth + 10f;
-				DrawMv(new Rect(x, y, MvWidth, height), music.id);
+				float mv = MvWidth(height);
+				x -= mv + 10f;
+				DrawMv(new Rect(x, y, mv, height), music.id);
 			}
 			x -= height + 10f;
 			DrawPreviewSwitch(new Rect(x, y, height, height));
@@ -728,23 +752,24 @@ namespace Sekai.SLPlayer
 		{
 			string title = music.music.title;
 			string zh = SLNames.Chinese(music);
-			float width = zh == null ? 0f : G.Measure(title, size, true);
+			float width = zh == null ? 0f : G.Measure(title, size, true, ReSekaiFont.Game);
 			float room = r.width - width - 14f;
 			if (zh != null && room >= Mathf.Min(120f, G.Measure(zh, underSize)))
 			{
-				G.Text(new Rect(r.x, r.y, width + 4f, r.height), title, size, G.TextColor, true);
+				G.Text(new Rect(r.x, r.y, width + 4f, r.height), title, size, G.TextColor, true, TextAnchor.MiddleLeft, false, ReSekaiFont.Game);
 				G.Line(new Rect(r.x + width + 14f, r.y + (size - underSize) * 0.25f, room, r.height), zh, underSize, G.TextDim);
 			}
 			else
 			{
-				G.Line(r, title, size, G.TextColor, true);
+				G.Line(r, title, size, G.TextColor, true, TextAnchor.MiddleLeft, ReSekaiFont.Game);
 			}
 		}
 
 		private static void DrawFavorite(Rect r, int id)
 		{
 			bool fav = SLFavorites.Has(id);
-			if (G.Button(r, fav ? "已收藏" : "收藏", fav ? ReSekaiIcon.StarFilled : ReSekaiIcon.Star, fav ? G.Look.Panel : G.Look.Outline, fav, null, null, 13))
+			// As SekaiMV's: 收藏 the main thing on the header band (a white pill), 已收藏 a quiet tint.
+			if (G.Button(r, fav ? "已收藏" : "收藏", fav ? ReSekaiIcon.StarFilled : ReSekaiIcon.Star, fav ? G.Look.Tinted : G.Look.Accent, false, null, null, 13))
 			{
 				SLFavorites.Toggle(id);
 			}
@@ -756,44 +781,50 @@ namespace Sekai.SLPlayer
 			MasterMusicAll music = Current;
 			if (music == null)
 			{
-				G.Text(rect, ready ? "选择左边的歌曲" : "同步完成后在这里选难度和演唱版本", 14, G.TextFaint, false, TextAnchor.MiddleCenter);
+				Message(rect, ready ? "选择左边的歌曲" : "同步完成后在这里选难度和演唱版本", 14);
 				if (launcher.Busy) launcher.DrawBusy(new Rect(rect.x + 24f, rect.yMax - 108f, rect.width - 48f, 84f));
 				return;
 			}
 			bool compact = launcher.Compact || rect.height < 500f;
 			float pad = compact ? 14f : 32f;
 
-			// Header of the song: number, title, who wrote it.
+			// Header of the song on the slate band: number, title, who wrote it.
 			float heroHeight = compact ? 72f : 132f;
 			Rect hero = new Rect(rect.x, rect.y, rect.width, heroHeight);
-			G.FadeRight(new Rect(hero.x + 1f, hero.y + 1f, hero.width - 2f, hero.height - 1f), G.Accent(0.1f), 17f);
+			G.HeaderBand(hero, 20f);
 			string number = SLSongs.IsOwn(music.id) ? "自制" : "No. " + music.id;
-			float tagWidth = G.TagWidth(number, 12, ReSekaiFont.Mono);
+			float tagWidth = G.TagWidth(number, 12);
 			float jacketSize = compact ? 52f : 96f;
-			DrawJacket(new Rect(hero.x + pad, hero.y + (heroHeight - jacketSize) / 2f, jacketSize, jacketSize), music, true, compact ? 9f : 14f);
+			// The jacket in a white frame, flat (no shadow).
+			Rect jacketRect = new Rect(hero.x + pad, hero.y + (heroHeight - jacketSize) / 2f, jacketSize, jacketSize);
+			float frame = compact ? 2f : 3f, jacketRadius = compact ? 9f : 14f;
+			G.Round(new Rect(jacketRect.x - frame, jacketRect.y - frame, jacketSize + frame * 2f, jacketSize + frame * 2f), jacketRadius + frame, Color.white);
+			DrawJacket(jacketRect, music, true, jacketRadius);
 			float left = hero.x + pad + jacketSize + (compact ? 12f : 22f);
 			float titleWidth = hero.xMax - pad - left;
-			if (compact)
+			using (G.Slate())
 			{
-				G.Tag(new Rect(left, hero.y + 12f, tagWidth, 22f), number, G.AccentColor, G.Accent(0.16f), 12, ReSekaiFont.Mono);
-				float creditsLeft = left + tagWidth + 10f;
-				float buttons = DrawSongButtons(hero.xMax - pad, hero.y + 8f, 30f, music);
-				if (buttons - 10f - creditsLeft > 40f) G.Line(new Rect(creditsLeft, hero.y + 12f, buttons - 10f - creditsLeft, 22f), Credits(music.music), 12, G.TextDim);
-				DrawSongTitle(new Rect(left, hero.y + 37f, titleWidth, 30f), music, 19, 14);
+				if (compact)
+				{
+					G.Tag(new Rect(left, hero.y + 12f, tagWidth, 22f), number, Color.white, G.Colors.Button, 12);
+					float creditsLeft = left + tagWidth + 10f;
+					float buttons = DrawSongButtons(hero.xMax - pad, hero.y + 8f, 30f, music);
+					if (buttons - 10f - creditsLeft > 40f) G.Line(new Rect(creditsLeft, hero.y + 12f, buttons - 10f - creditsLeft, 22f), Credits(music.music), 12, G.TextDim);
+					DrawSongTitle(new Rect(left, hero.y + 37f, titleWidth, 30f), music, 19, 14);
+				}
+				else
+				{
+					G.Tag(new Rect(left, hero.y + 24f, tagWidth, 24f), number, Color.white, G.Colors.Button, 12);
+					DrawSongButtons(hero.xMax - pad, hero.y + 22f, 34f, music);
+					DrawSongTitle(new Rect(left, hero.y + 52f, titleWidth, 42f), music, 28, 16);
+					G.Line(new Rect(left, hero.y + 95f, titleWidth, 22f), Credits(music.music), 13, G.TextDim);
+				}
 			}
-			else
-			{
-				G.Tag(new Rect(left, hero.y + 24f, tagWidth, 24f), number, G.AccentColor, G.Accent(0.16f), 12, ReSekaiFont.Mono);
-				DrawSongButtons(hero.xMax - pad, hero.y + 22f, 34f, music);
-				DrawSongTitle(new Rect(left, hero.y + 52f, titleWidth, 42f), music, 28, 16);
-				G.Line(new Rect(left, hero.y + 95f, titleWidth, 22f), Credits(music.music), 13, G.TextDim);
-			}
-			G.Fill(new Rect(hero.x + 1f, hero.yMax - 1f, hero.width - 2f, 1f), G.Hairline);
 
 			// Play at the bottom.
 			float barHeight = compact ? 68f : 100f;
 			Rect bar = new Rect(rect.x + pad, rect.yMax - barHeight, rect.width - pad * 2f, barHeight);
-			G.Fill(new Rect(bar.x, bar.y, bar.width, 1f), G.Hairline);
+			BottomBar(rect, bar.y);
 			Rect actions = compact ? new Rect(bar.x, bar.y + 10f, bar.width, 48f) : new Rect(bar.x, bar.y + 14f, bar.width, 72f);
 			if (!launcher.DrawBusy(actions)) DrawPlay(actions, music, compact);
 
@@ -824,11 +855,98 @@ namespace Sekai.SLPlayer
 			GUI.enabled = was;
 		}
 
-		private static void Heading(Rect r, string title, string note)
+		/// <summary>The bottom bar of a detail panel (as SekaiMV's): a shade off the panel's white under a hairline across it.</summary>
+		private static void BottomBar(Rect panel, float top)
 		{
-			float w = G.Measure(title, 15, true);
-			G.Text(new Rect(r.x, r.y, w + 4f, r.height), title, 15, G.TextColor, true);
+			G.RoundCorners(new Rect(panel.x, top, panel.width, panel.yMax - top), new Vector4(0f, 0f, 20f, 20f), G.Hex(0xFAFAFE));
+			G.Fill(new Rect(panel.x, top, panel.width, 1.5f), G.Hairline);
+		}
+
+		/// <summary>A section title with its stripe and a dim note after it; <paramref name="font"/> Game for a song's title.</summary>
+		private static void Heading(Rect r, string title, string note, ReSekaiFont font = ReSekaiFont.Ui)
+		{
+			float w;
+			if (font == ReSekaiFont.Ui)
+			{
+				w = G.Title(r, title, 15);
+			}
+			else
+			{
+				// G.Title's stripe and text in another face (the kit's takes none).
+				float type = G.TypeSize(15), stripe = Mathf.Round(type * 0.62f);
+				G.Stripe(new Rect(r.x, r.center.y - type * 0.66f, stripe, type * 1.32f));
+				G.Text(new Rect(r.x + stripe + 6f, r.y, r.width - stripe - 6f, r.height), title, 15, G.TextColor, true, TextAnchor.MiddleLeft, false, font);
+				w = stripe + 6f + G.Measure(title, 15, true, font);
+			}
 			if (note != null) G.Line(new Rect(r.x + w + 12f, r.y + 1f, r.width - w - 12f, r.height), note, 12, G.TextDim);
+		}
+
+		/// <summary>One line of text that ends in "…" when its room is too small; the whole text is then the tip.</summary>
+		private static void FitLabel(Rect r, string text, int size, Color color, bool bold = false, TextAnchor anchor = TextAnchor.MiddleLeft)
+		{
+			if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text) || r.width < 1f) return;
+			G.Line(r, text, size, color, bold, anchor);
+			if (G.Measure(text, size, bold) > r.width && G.Hover(r)) G.SetTip(text);
+		}
+
+		/// <summary>A message in the middle of an empty list or pane, wrapped to its width.</summary>
+		private static void Message(Rect r, string text, int size = 13)
+		{
+			G.Paragraph(new Rect(r.x + 12f, r.y, Mathf.Max(0f, r.width - 24f), r.height), text, size, G.TextFaint, false, TextAnchor.MiddleCenter);
+		}
+
+		private static readonly Dictionary<string[], string[][]> segmentHalves = new Dictionary<string[], string[][]>();
+
+		/// <summary>The first half (rounded up) and the rest of an array of labels or tips, kept (the arrays are static).</summary>
+		private static string[][] Halves(string[] all)
+		{
+			if (segmentHalves.TryGetValue(all, out string[][] halves)) return halves;
+			int half = (all.Length + 1) / 2;
+			halves = new[] { all.Take(half).ToArray(), all.Skip(half).ToArray() };
+			segmentHalves[all] = halves;
+			return halves;
+		}
+
+		/// <summary>
+		/// The least width at which the kit's segmented choice shows every label whole. Narrower than its natural width
+		/// (G.SegmentedWidth) it shares the width out in proportion to the labels and cuts a label whose share,
+		/// less 8, is narrower than the label (measured bold: the chosen one is drawn bold).
+		/// </summary>
+		private static float SegmentedNeed(string[] labels, int fontSize)
+		{
+			float total = 0f, ratio = 0f;
+			foreach (string label in labels)
+			{
+				float m = G.Measure(label, fontSize, true), share = Mathf.Ceil(m) + 22f;
+				total += share;
+				ratio = Mathf.Max(ratio, (m + 8f) / share);
+			}
+			return Mathf.Ceil(8f + total * ratio) + 1f;
+		}
+
+		/// <summary>
+		/// A segmented choice on one line when every label stays whole on it, else on two (the first half of the labels on
+		/// the first): squeezed onto one line the kit would cut the labels to "…". The index clicked among all the labels,
+		/// or −1. <paramref name="labels"/> and <paramref name="tips"/> must be arrays that live on (their halves are kept).
+		/// </summary>
+		private static int WrappedSegmented(ref G.Column col, string[] labels, int selected, int fontSize, string[] tips, float height, float gapAfter)
+		{
+			if (labels.Length < 4 || SegmentedNeed(labels, fontSize) <= col.W)
+			{
+				return G.Segmented(col.Take(height, gapAfter), labels, selected, fontSize, -1, tips);
+			}
+			string[][] parts = Halves(labels);
+			string[][] partTips = tips != null ? Halves(tips) : null;
+			int picked = -1, from = 0;
+			for (int p = 0; p < 2; p++)
+			{
+				int count = parts[p].Length;
+				int on = selected >= from && selected < from + count ? selected - from : -1;
+				int i = G.Segmented(col.Take(height, p == 0 ? 6f : gapAfter), parts[p], on, fontSize, -1, partTips?[p]);
+				if (i >= 0) picked = from + i;
+				from += count;
+			}
+			return picked;
 		}
 
 		/// <summary>Difficulty, the best result on it, the last result and the vocal; returns where the column ends.</summary>
@@ -836,14 +954,20 @@ namespace Sekai.SLPlayer
 		{
 			Heading(col.Take(24f, 10f), "难度", SLSongs.IsOwn(music.id) && music.musicDifficulties.Length == 0 ? "还没有谱面" : null);
 			MusicDifficulty[] have = Difficulties.Where(music.ExistDifficulty).ToArray();
-			float cellGap = 6f;
-			float cellWidth = (col.W - cellGap * (have.Length - 1)) / Mathf.Max(1, have.Length);
-			Rect cells = col.Take(have.Length > 0 ? 58f : 0f, 10f);
+			const float cellGap = 6f, cellHeight = 58f;
+			// One row of cards; two when a row leaves a card narrower than its difficulty's name (six on a phone's pane).
+			float need = 0f;
+			foreach (MusicDifficulty d in have) need = Mathf.Max(need, G.Measure(DifficultyLabel(d), 11, true) + 4f);
+			int perRow = Mathf.Max(1, have.Length);
+			if (have.Length > 3 && (col.W - cellGap * (perRow - 1)) / perRow < need) perRow = (have.Length + 1) / 2;
+			int rows = (have.Length + perRow - 1) / perRow;
+			float cellWidth = (col.W - cellGap * (perRow - 1)) / perRow;
+			Rect cells = col.Take(rows > 0 ? rows * cellHeight + (rows - 1) * cellGap : 0f, 10f);
 			for (int i = 0; i < have.Length; i++)
 			{
 				MusicDifficulty d = have[i];
 				bool on = d == difficulty;
-				Rect r = new Rect(cells.x + i * (cellWidth + cellGap), cells.y, cellWidth, cells.height);
+				Rect r = new Rect(cells.x + i % perRow * (cellWidth + cellGap), cells.y + i / perRow * (cellHeight + cellGap), cellWidth, cellHeight);
 				Color c = DifficultyColor(d);
 				if (G.Click(r, 0x5100 + (int)d, out bool hover, out bool down) && !on)
 				{
@@ -851,18 +975,27 @@ namespace Sekai.SLPlayer
 					SavePicks();
 				}
 				if (Event.current.type != EventType.Repaint) continue;
-				G.Round(r, 12f, on ? new Color(c.r, c.g, c.b, 0.9f) : hover && !down ? G.ButtonColor : G.Raised);
-				if (!on) G.RoundOutline(r, 12f, 1f, new Color(c.r, c.g, c.b, 0.55f));
-				Color ink = on ? Color.white : c;
+				// The chosen one filled with its colour (deepened so white reads on it), the others white in a frame of it.
+				Color deep = Legible(c, 3f);
+				if (on)
+				{
+					G.Round(r, 14f, deep);
+				}
+				else
+				{
+					G.Round(r, 14f, hover && !down ? G.Raised : G.PanelColor);
+					G.RoundOutline(r, 14f, 2f, deep);
+				}
+				Color ink = on ? Color.white : Legible(c, 4.5f);
 				G.Text(new Rect(r.x, r.y + 6f, r.width, 20f), DifficultyLabel(d), 11, ink, true, TextAnchor.MiddleCenter);
-				G.Text(new Rect(r.x, r.y + 24f, r.width, 28f), music.GetPlayLevelByDifficulty(d).ToString(), 20, on ? Color.white : G.TextColor, true, TextAnchor.MiddleCenter, false, ReSekaiFont.Mono);
+				G.Text(new Rect(r.x, r.y + 24f, r.width, 28f), music.GetPlayLevelByDifficulty(d).ToString(), 20, on ? Color.white : G.TextColor, true, TextAnchor.MiddleCenter, false, ReSekaiFont.Display);
 				int result = ResultLevel(music.id, d);
 				if (result > 0 && r.width >= 64f)
 				{
 					// The best result in the bottom corner (the top holds the difficulty's name): AP, FC, or a tick for a clear.
 					Rect badge = new Rect(r.xMax - 25f, r.yMax - 18f, 22f, 14f);
-					if (result == 1) ReSekaiIcons.Draw(badge, ReSekaiIcon.Check, on ? Color.white : c, 12f);
-					else G.Text(badge, result == 3 ? "AP" : "FC", 10, on ? Color.white : c, true, TextAnchor.MiddleCenter, false, ReSekaiFont.Mono);
+					if (result == 1) ReSekaiIcons.Draw(badge, ReSekaiIcon.Check, ink, 12f);
+					else G.Text(badge, result == 3 ? "AP" : "FC", 10, ink, true, TextAnchor.MiddleCenter, false, ReSekaiFont.Mono);
 				}
 			}
 			MasterMusicDifficulty md = music.GetMasterMusicDifficulty(difficulty);
@@ -893,21 +1026,29 @@ namespace Sekai.SLPlayer
 					SavePicks();
 				}
 				if (Event.current.type != EventType.Repaint) continue;
-				G.Round(row, 12f, on ? Color.Lerp(G.Raised, G.AccentColor, 0.13f) : hover && !down ? G.ButtonColor : G.Raised);
-				if (on) G.RoundOutline(row, 12f, 1f, G.Accent(0.6f));
+				// As SekaiMV's: white in a lavender frame, the chosen one tinted in an accent frame.
+				G.Round(row, 16f, on ? Color.Lerp(G.PanelColor, G.AccentColor, 0.1f) : hover && !down ? G.Raised : G.PanelColor);
+				G.RoundOutline(row, 16f, 2f, on ? G.AccentLight : G.Colors.Edge);
 				Rect ring = new Rect(row.x + 16f, row.center.y - 9f, 18f, 18f);
-				G.RoundOutline(ring, 9f, 1.6f, on ? G.AccentColor : G.TextFaint);
-				if (on) G.Dot(ring.center.x, ring.center.y, 4.5f, G.AccentColor);
+				if (on)
+				{
+					G.Dot(ring.center.x, ring.center.y, 9f, G.AccentFill);
+					G.Dot(ring.center.x, ring.center.y, 3.5f, Color.white);
+				}
+				else
+				{
+					G.RoundOutline(ring, 9f, 2f, G.Colors.Edge);
+				}
 				string singers = Singers(v);
 				float tx = row.x + 48f, tw = row.xMax - tx - 12f;
 				if (string.IsNullOrEmpty(singers))
 				{
-					G.Line(new Rect(tx, row.y, tw, row.height), VocalCaption(v), 14, G.TextColor, true);
+					G.Line(new Rect(tx, row.y, tw, row.height), VocalCaption(v), 14, G.TextColor, true, TextAnchor.MiddleLeft, ReSekaiFont.Game);
 				}
 				else
 				{
-					G.Line(new Rect(tx, row.y + 6f, tw, 22f), VocalCaption(v), 14, G.TextColor, true);
-					G.Line(new Rect(tx, row.y + 28f, tw, 18f), singers, 12, G.TextDim);
+					G.Line(new Rect(tx, row.y + 6f, tw, 22f), VocalCaption(v), 14, G.TextColor, true, TextAnchor.MiddleLeft, ReSekaiFont.Game);
+					G.Line(new Rect(tx, row.y + 28f, tw, 18f), singers, 12, on ? G.AccentInk : G.TextDim, false, TextAnchor.MiddleLeft, ReSekaiFont.Game);
 				}
 			}
 			return col.Y;
@@ -945,6 +1086,12 @@ namespace Sekai.SLPlayer
 			aliasText = SLNames.Own(aliasFor);
 		}
 
+		/// <summary>The 分享 button of a result box: what its label needs, at least the old 76.</summary>
+		private static float ShareWidth => Mathf.Max(76f, G.ButtonWidth("分享", ReSekaiIcon.Image, 13, 30f));
+
+		/// <summary>Where the text after a result box's score may start: the score's measured end and a gap.</summary>
+		private static float ScoreRight(Rect box, string score) => box.x + 16f + G.Measure(score, 26, true, ReSekaiFont.Display) + 14f;
+
 		/// <summary>The result of the live that just ended.</summary>
 		private void DrawLast(ref G.Column col)
 		{
@@ -956,7 +1103,7 @@ namespace Sekai.SLPlayer
 			float h = r == null || plain ? 64f : 132f;
 			Rect box = col.Take(h, 18f);
 			G.Round(box, 14f, G.Raised);
-			G.RoundOutline(box, 14f, 1f, G.Accent(0.45f));
+			G.RoundOutline(box, 14f, 2f, G.AccentLight);
 			G.Line(new Rect(box.x + 16f, box.y + 10f, box.width - 32f, 20f), (last.Replayed != null ? "重放 · " : "上一局 · ") + title + (Mathf.Approximately(last.Speed, 1f) ? string.Empty : $" · ×{last.Speed:0.##}") + (last.Perfect ? " · 完美演奏（不计成绩）" : last.Auto ? " · 自动演奏" : last.Replayed != null ? " · 不计成绩" : string.Empty), 12, G.TextDim);
 			if (r == null)
 			{
@@ -972,14 +1119,17 @@ namespace Sekai.SLPlayer
 			LivePersonalResultData my = r.myResult;
 			bool fc = my.GoodCount == 0 && my.BadCount == 0 && my.MissCount == 0;
 			string badge = fc && my.GreatCount == 0 ? "ALL PERFECT" : fc ? "FULL COMBO" : "CLEAR";
-			G.Text(new Rect(box.x + 16f, box.y + 30f, box.width * 0.5f, 34f), my.TotalScore.ToString("N0"), 26, G.TextColor, true, TextAnchor.MiddleLeft, false, ReSekaiFont.Mono);
+			string score = my.TotalScore.ToString("N0");
+			G.Text(new Rect(box.x + 16f, box.y + 30f, box.width * 0.5f, 34f), score, 26, G.TextColor, true, TextAnchor.MiddleLeft, false, ReSekaiFont.Display);
 			int[] was = last.Replayed?.Result;
 			bool same = was != null && was.Length >= 7 && was[0] == my.TotalScore && was[1] == my.PerfectCount && was[2] == my.GreatCount && was[3] == my.GoodCount
 				&& was[4] == my.BadCount && was[5] == my.MissCount && was[6] == my.MaxCombo;
 			string tail = (last.ChartId == null && m != null ? RankText(my.TotalScore, m.GetPlayLevelByDifficulty(CP.TextUtility.StringToEnum(last.Difficulty, MusicDifficulty.none)), " · ") : string.Empty) + badge + (lastIsBest && !last.Auto ? " · 新纪录" : string.Empty) + (last.Replayed == null ? string.Empty : same ? " · 和原局一致" : " · 和原局不同");
-			float shareW = lastPlay != null ? 84f : 0f;
-			G.Text(new Rect(box.x + box.width * 0.5f, box.y + 30f, box.width * 0.5f - 16f - shareW, 34f), tail, 14, G.AccentColor, true, TextAnchor.MiddleRight);
-			if (lastPlay != null && G.Button(new Rect(box.xMax - 16f - 76f, box.y + 32f, 76f, 30f), "分享", ReSekaiIcon.Image, G.Look.Outline, false, "生成这一局的成绩图", null, 13))
+			float shareW = lastPlay != null ? ShareWidth : 0f;
+			// The rank and badges between the score and the share button, cut short (with a tip) rather than over the score.
+			float tailX = ScoreRight(box, score);
+			FitLabel(new Rect(tailX, box.y + 30f, box.xMax - 16f - (shareW > 0f ? shareW + 8f : 0f) - tailX, 34f), tail, 14, G.AccentInk, true, TextAnchor.MiddleRight);
+			if (lastPlay != null && G.Button(new Rect(box.xMax - 16f - shareW, box.y + 32f, shareW, 30f), "分享", ReSekaiIcon.Image, G.Look.Outline, false, "生成这一局的成绩图", null, 13))
 			{
 				OpenShare(lastPlay);
 			}
@@ -987,7 +1137,7 @@ namespace Sekai.SLPlayer
 				$"PERFECT {my.PerfectCount}  GREAT {my.GreatCount}  GOOD {my.GoodCount}  BAD {my.BadCount}  MISS {my.MissCount}", 12, G.TextColor, false, TextAnchor.MiddleLeft, ReSekaiFont.Mono);
 			string detail = was == null || same ? $"最大连击 {my.MaxCombo}  FAST {my.FastCount}  LATE {my.LateCount}  FLICK {my.FlickCount}"
 				: was.Length >= 7 ? $"原局 {was[0]:N0}  P {was[1]} GR {was[2]} GD {was[3]} B {was[4]} M {was[5]}  连击 {was[6]}" : "原局没有记下结果";
-			G.Line(new Rect(box.x + 16f, box.y + 96f, box.width - 32f, 20f), detail, 12, was != null && !same ? G.AccentColor : G.TextDim, false, TextAnchor.MiddleLeft, ReSekaiFont.Mono);
+			G.Line(new Rect(box.x + 16f, box.y + 96f, box.width - 32f, 20f), detail, 12, was != null && !same ? G.AccentInk : G.TextDim, false, TextAnchor.MiddleLeft, ReSekaiFont.Mono);
 		}
 
 		/// <summary>The newest play of the shown song and difficulty (SLStats): when, the score, its judgments; share and replay.</summary>
@@ -998,21 +1148,24 @@ namespace Sekai.SLPlayer
 			string when = DateTimeOffset.FromUnixTimeMilliseconds(p.At).LocalDateTime.ToString("MM-dd HH:mm");
 			string speed = Mathf.Approximately(p.Speed, 1f) || p.Speed <= 0f ? string.Empty : $" · ×{p.Speed:0.##}";
 			G.Line(new Rect(box.x + 16f, box.y + 10f, box.width - 32f, 20f), $"这个难度最近一次 · {when}（{Ago(p.At)}）{speed}", 12, G.TextDim);
-			G.Text(new Rect(box.x + 16f, box.y + 30f, box.width * 0.5f, 34f), p.Score.ToString("N0"), 26, G.TextColor, true, TextAnchor.MiddleLeft, false, ReSekaiFont.Mono);
+			string score = p.Score.ToString("N0");
+			G.Text(new Rect(box.x + 16f, box.y + 30f, box.width * 0.5f, 34f), score, 26, G.TextColor, true, TextAnchor.MiddleLeft, false, ReSekaiFont.Display);
 			bool replay = SLReplay.Has(p.At);
-			float bx = box.xMax - 16f - 76f;
-			if (G.Button(new Rect(bx, box.y + 32f, 76f, 30f), "分享", ReSekaiIcon.Image, G.Look.Outline, false, "生成这一局的成绩图", null, 13)) OpenShare(p);
+			float bx = box.xMax - 16f - ShareWidth;
+			if (G.Button(new Rect(bx, box.y + 32f, ShareWidth, 30f), "分享", ReSekaiIcon.Image, G.Look.Outline, false, "生成这一局的成绩图", null, 13)) OpenShare(p);
 			if (replay)
 			{
-				bx -= 84f;
-				if (G.Button(new Rect(bx, box.y + 32f, 76f, 30f), "重放", ReSekaiIcon.Play, G.Look.Outline, false, "按原来的按键再演一遍（不计成绩）", null, 13))
+				float replayW = Mathf.Max(76f, G.ButtonWidth("重放", ReSekaiIcon.Play, 13, 30f));
+				bx -= replayW + 8f;
+				if (G.Button(new Rect(bx, box.y + 32f, replayW, 30f), "重放", ReSekaiIcon.Play, G.Look.Outline, false, "按原来的按键再演一遍（不计成绩）", null, 13))
 				{
 					string error = StartReplay(p);
 					if (error != null) launcher.Status = error;
 				}
 			}
 			string badge = RankText(p.Score, Current?.GetPlayLevelByDifficulty(difficulty) ?? 0, " · ") + (p.AllPerfect ? "ALL PERFECT" : p.FullCombo ? "FULL COMBO" : "CLEAR");
-			G.Text(new Rect(box.x + box.width * 0.5f, box.y + 30f, bx - 8f - box.x - box.width * 0.5f, 34f), badge, 14, G.AccentColor, true, TextAnchor.MiddleRight);
+			float badgeX = ScoreRight(box, score);
+			FitLabel(new Rect(badgeX, box.y + 30f, bx - 8f - badgeX, 34f), badge, 14, G.AccentInk, true, TextAnchor.MiddleRight);
 			G.Line(new Rect(box.x + 16f, box.y + 70f, box.width - 32f, 20f),
 				$"PERFECT {p.Perfect}  GREAT {p.Great}  GOOD {p.Good}  BAD {p.Bad}  MISS {p.Miss}", 12, G.TextColor, false, TextAnchor.MiddleLeft, ReSekaiFont.Mono);
 			string timing = p.Timed > 0 ? $"  平均 {SLTiming.Lean(p.Mean)}  σ {p.Sd:0.0} ms" : string.Empty;
@@ -1024,14 +1177,14 @@ namespace Sekai.SLPlayer
 			const float h = 48f;
 			bool was = GUI.enabled;
 			GUI.enabled = was && ready && vocalId != 0 && music.ExistDifficulty(difficulty);
-			float playWidth = G.ButtonWidth("开始演奏", ReSekaiIcon.Play, 15, h, null, ReSekaiIcon.None, null, true, compact ? 18f : 28f);
+			PlayButtonWidths(r.width, h, compact, out float playWidth, out float autoWidth, out float perfectWidth);
 			Rect play = new Rect(r.xMax - playWidth, r.center.y - h / 2f, playWidth, h);
 			if (G.Button(play, "开始演奏", ReSekaiIcon.Play, G.Look.Accent, false, null, null, 15))
 			{
 				string error = Play(false);
 				if (error != null) launcher.Status = error;
 			}
-			float left = DrawAutoButtons(play, perfect =>
+			float left = DrawAutoButtons(play, autoWidth, perfectWidth, perfect =>
 			{
 				string error = Play(true, perfect);
 				if (error != null) launcher.Status = error;
@@ -1044,11 +1197,11 @@ namespace Sekai.SLPlayer
 			string line = DifficultyLabel(difficulty) + " " + music.GetPlayLevelByDifficulty(difficulty) + (vocal != null ? " · " + VocalCaption(vocal) : string.Empty);
 			if (compact)
 			{
-				G.Line(new Rect(r.x, r.y, tw, r.height), line, 13, G.TextDim);
+				G.Line(new Rect(r.x, r.y, tw, r.height), line, 13, G.TextDim, false, TextAnchor.MiddleLeft, ReSekaiFont.Game);
 			}
 			else
 			{
-				G.Line(new Rect(r.x, r.center.y - 20f, tw, 22f), line, 14, G.TextColor, true);
+				G.Line(new Rect(r.x, r.center.y - 20f, tw, 22f), line, 14, G.TextColor, true, TextAnchor.MiddleLeft, ReSekaiFont.Game);
 				G.Line(new Rect(r.x, r.center.y + 1f, tw, 18f), SLSongs.IsOwn(music.id) ? SLSongs.ChartOf(music.id, difficulty.ToString())?.Title ?? "还没有谱面" : "2D 背景 · 资源在进入后由游戏的加载界面下载", 12, G.TextDim);
 			}
 		}

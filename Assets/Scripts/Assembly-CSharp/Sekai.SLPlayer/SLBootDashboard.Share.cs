@@ -127,15 +127,20 @@ namespace Sekai.SLPlayer
 			try
 			{
 				RenderTexture.active = rt;
-				for (int y = 0; y < h; y += th)
+				// The card is a picture of its own with its own dark design: drawn in the dark palette of before 12-15, whatever
+				// the panel around it uses (G.Begin above starts every pass light, so the scope opens after it).
+				using (G.Dark())
 				{
-					for (int x = 0; x < w; x += tw)
+					for (int y = 0; y < h; y += th)
 					{
-						int tx = Mathf.Min(x, w - tw), ty = Mathf.Min(y, h - th);
-						GL.Clear(true, true, new Color(0.035f, 0.047f, 0.075f, 1f));
-						GUI.matrix = Matrix4x4.Translate(new Vector3(-tx, -ty, 0f));
-						DrawShareCard(f, portrait, w, h);
-						tex.ReadPixels(new Rect(0f, 0f, tw, th), tx, h - ty - th);
+						for (int x = 0; x < w; x += tw)
+						{
+							int tx = Mathf.Min(x, w - tw), ty = Mathf.Min(y, h - th);
+							GL.Clear(true, true, new Color(0.035f, 0.047f, 0.075f, 1f));
+							GUI.matrix = Matrix4x4.Translate(new Vector3(-tx, -ty, 0f));
+							DrawShareCard(f, portrait, w, h);
+							tex.ReadPixels(new Rect(0f, 0f, tw, th), tx, h - ty - th);
+						}
 					}
 				}
 				tex.Apply();
@@ -339,9 +344,14 @@ namespace Sekai.SLPlayer
 			}
 			float by = y + 5f * (rowH + 6f) + 2f;
 			int small = Mathf.RoundToInt(size * 0.86f);
-			G.Text(new Rect(x, by, r.width - 52f, 26f), $"最大连击 {p.MaxCombo}", small, G.TextDim);
-			G.Text(new Rect(x, by, r.width - 52f, 26f), $"PERFECT 率 {p.PerfectRate:P1}", small, G.TextDim, false, TextAnchor.MiddleCenter);
-			G.Text(new Rect(x, by, r.width - 52f, 26f), $"FAST {p.Fast} · LATE {p.Late}", small, G.TextDim, false, TextAnchor.MiddleRight);
+			// Three notes on one line: the outer two at the ends, the middle one centred in what they leave (measured: with the
+			// interface's own fonts the three no longer fit thirds of the line, and the middle one ran into the last).
+			string comboNote = $"最大连击 {p.MaxCombo}", rateNote = $"PERFECT 率 {p.PerfectRate:P1}", leanNote = $"FAST {p.Fast} · LATE {p.Late}";
+			float lineWidth = r.width - 52f;
+			float comboEnd = x + G.Measure(comboNote, small), leanStart = x + lineWidth - G.Measure(leanNote, small);
+			G.Text(new Rect(x, by, lineWidth, 26f), comboNote, small, G.TextDim);
+			G.Text(new Rect(comboEnd, by, Mathf.Max(0f, leanStart - comboEnd), 26f), rateNote, small, G.TextDim, false, TextAnchor.MiddleCenter);
+			G.Text(new Rect(x, by, lineWidth, 26f), leanNote, small, G.TextDim, false, TextAnchor.MiddleRight);
 		}
 
 		private void DrawOffsetPanel(Rect r, CardFacts f, float histWidth)
@@ -566,7 +576,13 @@ namespace Sekai.SLPlayer
 				G.RoundOutline(c, 14f, 1f, i == 0 ? G.Accent(0.45f) : new Color(1f, 1f, 1f, 0.08f));
 				G.Text(new Rect(c.x + 14f, c.y + 10f, c.width - 28f, 24f), SkillKind(skill) + (i == 0 ? "  队长" : string.Empty), 16, G.TextColor, true);
 				if (level > 0) G.Text(new Rect(c.x + 14f, c.y + 10f, c.width - 28f, 24f), "Lv " + level, 14, G.TextDim, false, TextAnchor.MiddleRight, false, ReSekaiFont.Display);
-				G.Paragraph(new Rect(c.x + 14f, c.y + 38f, c.width - 28f, c.height - 46f), SLDeck.Describe(skill, Mathf.Max(1, level)), 12, G.TextDim);
+				// The skill's words in the size that fits the tile whole (the portrait card's tiles are narrow): never cut by its edge.
+				string words = SLDeck.Describe(skill, Mathf.Max(1, level));
+				Rect wordsRect = new Rect(c.x + 14f, c.y + 38f, c.width - 28f, c.height - 46f);
+				int wordsSize = 12;
+				while (wordsSize > 9 && G.ParagraphHeight(words, wordsSize, wordsRect.width) > wordsRect.height + 0.5f) wordsSize--;
+				if (G.ParagraphHeight(words, wordsSize, wordsRect.width) > wordsRect.height + 0.5f) G.Line(new Rect(wordsRect.x, wordsRect.y, wordsRect.width, 20f), words, wordsSize, G.TextDim);
+				else G.Paragraph(wordsRect, words, wordsSize, G.TextDim);
 			}
 		}
 
@@ -595,8 +611,7 @@ namespace Sekai.SLPlayer
 				e.Use();
 				return;
 			}
-			G.Round(panel, 16f, G.Raised);
-			G.RoundOutline(panel, 16f, 1f, G.HairlineStrong);
+			G.FloatingPanel(panel, 20f);
 			G.Text(new Rect(panel.x + 20f, panel.y, 300f, 52f), "分享成绩", 16, G.TextColor, true);
 			if (G.Button(new Rect(panel.xMax - 48f, panel.y + 10f, 36f, 32f), null, ReSekaiIcon.Close, G.Look.Ghost, false, "关闭"))
 			{

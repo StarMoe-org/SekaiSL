@@ -58,7 +58,8 @@ namespace Sekai.SLPlayer
 
 		/// <summary>
 		/// The four tabs over the list, inside its width: with their counts when they fit, else without, else the width
-		/// shared out evenly.
+		/// shared out in proportion to what each name needs (so a long name is not cut while a short one has room to spare).
+		/// The open tab is measured bold, as it is drawn.
 		/// </summary>
 		private void DrawTabs(Rect r)
 		{
@@ -71,20 +72,23 @@ namespace Sekai.SLPlayer
 				counts[i] = count > 0 ? count.ToString() : null;
 			}
 			var widths = new float[n];
-			float Measure(bool withCounts)
+			float Measure(bool withCounts, float pad)
 			{
 				float total = gap * (n - 1);
 				for (int i = 0; i < n; i++)
 				{
-					widths[i] = G.ButtonWidth(TabNames[i], ReSekaiIcon.None, 14, r.height, withCounts ? counts[i] : null);
+					widths[i] = G.ButtonWidth(TabNames[i], ReSekaiIcon.None, 14, r.height, withCounts ? counts[i] : null, ReSekaiIcon.None, null, tab == (Tab)i, pad);
 					total += widths[i];
 				}
 				return total;
 			}
-			bool showCounts = Measure(true) <= r.width;
-			if (!showCounts && Measure(false) > r.width)
+			bool showCounts = Measure(true, 12f) <= r.width;
+			if (!showCounts && Measure(false, 12f) > r.width)
 			{
-				for (int i = 0; i < n; i++) widths[i] = (r.width - gap * (n - 1)) / n;
+				// The least each tab needs (its name and the button's own margins), scaled to the width.
+				float least = Measure(false, 6f) - gap * (n - 1);
+				float k = (r.width - gap * (n - 1)) / Mathf.Max(1f, least);
+				for (int i = 0; i < n; i++) widths[i] *= k;
 			}
 			float x = r.x;
 			for (int i = 0; i < n; i++)
@@ -105,7 +109,7 @@ namespace Sekai.SLPlayer
 			List<SLCharts.Entry> all = SLCharts.All;
 			if (all.Count == 0)
 			{
-				G.Text(view, "还没有谱面：在歌曲页用「改编」或「新建」打开编辑器，\n或导入谱面、歌曲包，或新建一首自己的歌", 13, G.TextFaint, false, TextAnchor.MiddleCenter);
+				Message(view, "还没有谱面：在歌曲页用「改编」或「新建」打开编辑器，\n或导入谱面、歌曲包，或新建一首自己的歌");
 				return;
 			}
 			if (locateChart)
@@ -143,12 +147,14 @@ namespace Sekai.SLPlayer
 			// Android has no folder to open (imports come through the system picker): the import button takes the row.
 			int n = SLAndroidFiles.Active ? 2 : 3;
 			float w = (r.width - 8f * (n - 1)) / n;
-			if (G.Button(new Rect(r.x, r.y, w, r.height), "导入", ReSekaiIcon.Download, G.Look.Panel, false, "谱面：JSON、游戏服务器格式、SUS、USC\n带歌曲的包：OpenSekai 的 zip、UniPjsk 的 sekai"))
+			// Too narrow for icon and name: the names alone.
+			bool icons = G.ButtonWidth("新歌曲", ReSekaiIcon.Plus, 13, r.height) <= w;
+			if (G.Button(new Rect(r.x, r.y, w, r.height), "导入", icons ? ReSekaiIcon.Download : ReSekaiIcon.None, G.Look.Panel, false, "谱面：JSON、游戏服务器格式、SUS、USC\n带歌曲的包：OpenSekai 的 zip、UniPjsk 的 sekai"))
 			{
 				ImportChart();
 			}
-			if (G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "新歌曲", ReSekaiIcon.Plus, G.Look.Panel, false, "用自己的音频和封面新建一首歌，再给它做谱面")) OpenSongForm(null);
-			if (!SLAndroidFiles.Active && G.Button(new Rect(r.x + (w + 8f) * 2f, r.y, w, r.height), "文件夹", ReSekaiIcon.Folder, G.Look.Panel, false, "打开谱面所在的文件夹"))
+			if (G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "新歌曲", icons ? ReSekaiIcon.Plus : ReSekaiIcon.None, G.Look.Panel, false, "用自己的音频和封面新建一首歌，再给它做谱面")) OpenSongForm(null);
+			if (!SLAndroidFiles.Active && G.Button(new Rect(r.x + (w + 8f) * 2f, r.y, w, r.height), "文件夹", icons ? ReSekaiIcon.Folder : ReSekaiIcon.None, G.Look.Panel, false, "打开谱面所在的文件夹"))
 			{
 				SLFileDialog.OpenFolder(SLFileDialog.Supported ? SLCharts.Root : SLCharts.Inbox);
 			}
@@ -243,7 +249,7 @@ namespace Sekai.SLPlayer
 			}
 			Heading(col.Take(24f, 10f), "谱面", SourceCaption(e.Source));
 			Rect nameRow = col.Take(44f, 10f);
-			float saveWidth = 84f;
+			float saveWidth = Mathf.Max(84f, G.ButtonWidth("改名", ReSekaiIcon.Check, 13, nameRow.height));
 			renameText = G.TextField(new Rect(nameRow.x, nameRow.y, nameRow.width - saveWidth - 8f, nameRow.height), "sl-chart-name", renameText, 60, "谱面名称", ReSekaiIcon.Pencil);
 			bool was = GUI.enabled;
 			GUI.enabled = was && !string.IsNullOrWhiteSpace(renameText) && renameText != e.Title;
@@ -264,17 +270,19 @@ namespace Sekai.SLPlayer
 			Heading(col.Take(24f, 10f), "操作", null);
 			Rect a = col.Take(44f, 18f);
 			float w = (a.width - 16f) / 3f;
-			if (G.Button(new Rect(a.x, a.y, w, a.height), "编辑", ReSekaiIcon.Pencil, G.Look.Outline, false, "用游戏的谱面编辑器打开"))
+			// Too narrow for icon and the longest name (确认删除): the names alone.
+			bool icons = G.ButtonWidth("确认删除", ReSekaiIcon.Trash, 13, a.height) <= w;
+			if (G.Button(new Rect(a.x, a.y, w, a.height), "编辑", icons ? ReSekaiIcon.Pencil : ReSekaiIcon.None, G.Look.Outline, false, "用游戏的谱面编辑器打开"))
 			{
 				launcher.Status = OpenEditor(e, 0, null, 0) ?? launcher.Status;
 			}
-			if (G.Button(new Rect(a.x + w + 8f, a.y, w, a.height), "复制", ReSekaiIcon.Copy))
+			if (G.Button(new Rect(a.x + w + 8f, a.y, w, a.height), "复制", icons ? ReSekaiIcon.Copy : ReSekaiIcon.None))
 			{
 				chartId = SLCharts.Duplicate(e).Id;
 				launcher.Status = "已复制";
 			}
 			bool armed = deleteArmed == e.Id;
-			if (G.Button(new Rect(a.x + (w + 8f) * 2f, a.y, w, a.height), armed ? "确认删除" : "删除", ReSekaiIcon.Trash, armed ? G.Look.Danger : G.Look.Panel, false, armed ? "再点一次删除这个谱面" : null))
+			if (G.Button(new Rect(a.x + (w + 8f) * 2f, a.y, w, a.height), armed ? "确认删除" : "删除", icons ? ReSekaiIcon.Trash : ReSekaiIcon.None, armed ? G.Look.Danger : G.Look.Panel, false, armed ? "再点一次删除这个谱面" : null))
 			{
 				if (!armed)
 				{
@@ -303,6 +311,8 @@ namespace Sekai.SLPlayer
 			};
 			// What has the whole song in it first, where there is one.
 			int[] order = own ? new[] { 4, 5, 0, 1, 2, 3 } : new[] { 0, 1, 2, 3, 5 };
+			// Too narrow for the icon and the longest name: the names alone.
+			bool exportIcons = G.ButtonWidth(labels[5], ReSekaiIcon.Upload, 13, 44f) <= (col.W - 8f) / 2f;
 			for (int row = 0; row < 3; row++)
 			{
 				Rect b = col.Take(44f, row == 2 ? 18f : 8f);
@@ -311,7 +321,7 @@ namespace Sekai.SLPlayer
 				{
 					if (row * 2 + k >= order.Length) break;
 					int f = order[row * 2 + k];
-					if (G.Button(new Rect(b.x + k * (w2 + 8f), b.y, w2, b.height), labels[f], ReSekaiIcon.Upload, G.Look.Panel, false, tips[f]))
+					if (G.Button(new Rect(b.x + k * (w2 + 8f), b.y, w2, b.height), labels[f], exportIcons ? ReSekaiIcon.Upload : ReSekaiIcon.None, G.Look.Panel, false, tips[f]))
 					{
 						ExportChart(e, (SLCharts.Format)f);
 					}
@@ -360,13 +370,13 @@ namespace Sekai.SLPlayer
 			const float h = 48f;
 			bool was = GUI.enabled;
 			GUI.enabled = was && ready && Master.GetMasterMusicAll(e.MusicId) != null;
-			float playWidth = G.ButtonWidth("开始演奏", ReSekaiIcon.Play, 15, h, null, ReSekaiIcon.None, null, true, compact ? 18f : 28f);
+			PlayButtonWidths(r.width, h, compact, out float playWidth, out float autoWidth, out float perfectWidth);
 			Rect play = new Rect(r.xMax - playWidth, r.center.y - h / 2f, playWidth, h);
 			if (G.Button(play, "开始演奏", ReSekaiIcon.Play, G.Look.Accent, false, null, null, 15))
 			{
 				PlayChart(e, false);
 			}
-			float left = DrawAutoButtons(play, perfect => PlayChart(e, true, perfect));
+			float left = DrawAutoButtons(play, autoWidth, perfectWidth, perfect => PlayChart(e, true, perfect));
 			GUI.enabled = was;
 			if (Event.current.type == EventType.Repaint && left - r.x - 16f >= 120f)
 			{
@@ -374,16 +384,38 @@ namespace Sekai.SLPlayer
 			}
 		}
 
-		/// <summary>完美演奏 and 自动演奏, left of the play button; returns where they start.</summary>
-		private static float DrawAutoButtons(Rect play, Action<bool> run)
+		/// <summary>
+		/// The widths of 开始演奏, 自动演奏 and 完美演奏 in a bar <paramref name="width"/> wide: roomy when the three fit, with
+		/// tight margins when not, and shared out in proportion when even that is too wide (a phone's narrow pane).
+		/// </summary>
+		private static void PlayButtonWidths(float width, float h, bool compact, out float play, out float auto, out float perfect)
 		{
-			float autoWidth = G.ButtonWidth("自动演奏", ReSekaiIcon.None, 14, play.height, null, ReSekaiIcon.None, null, false, 18f);
+			const float gaps = 20f;
+			float Main(float pad) => G.ButtonWidth("开始演奏", ReSekaiIcon.Play, 15, h, null, ReSekaiIcon.None, null, true, pad);
+			float Side(string text, float pad) => G.ButtonWidth(text, ReSekaiIcon.None, 14, h, null, ReSekaiIcon.None, null, false, pad);
+			play = Main(compact ? 18f : 28f);
+			auto = Side("自动演奏", 18f);
+			perfect = Side("完美演奏", 18f);
+			if (play + auto + perfect + gaps <= width) return;
+			play = Main(10f);
+			auto = Side("自动演奏", 10f);
+			perfect = Side("完美演奏", 10f);
+			float total = play + auto + perfect;
+			if (total + gaps <= width) return;
+			float k = Mathf.Max(0f, width - gaps) / total;
+			play *= k;
+			auto *= k;
+			perfect *= k;
+		}
+
+		/// <summary>完美演奏 and 自动演奏, left of the play button; returns where they start.</summary>
+		private static float DrawAutoButtons(Rect play, float autoWidth, float perfectWidth, Action<bool> run)
+		{
 			Rect auto = new Rect(play.x - 10f - autoWidth, play.y, autoWidth, play.height);
 			if (G.Button(auto, "自动演奏", ReSekaiIcon.None, G.Look.Panel, false, "游戏的 AUTO：判定显示 AUTO、分数打折，看谱面用", null, 14))
 			{
 				run(false);
 			}
-			float perfectWidth = G.ButtonWidth("完美演奏", ReSekaiIcon.None, 14, play.height, null, ReSekaiIcon.None, null, false, 18f);
 			Rect perfect = new Rect(auto.x - 10f - perfectWidth, play.y, perfectWidth, play.height);
 			if (G.Button(perfect, "完美演奏", ReSekaiIcon.None, G.Look.Panel, false, "自动演奏，但每个音符都像正点按下：全 PERFECT，正常计分和技能（不计成绩）", null, 14))
 			{
@@ -453,7 +485,7 @@ namespace Sekai.SLPlayer
 			List<MasterCustomMusicScoreOfficialCreator> all = Creators;
 			if (all.Count == 0)
 			{
-				G.Text(view, ready ? "游戏数据里没有约稿谱面" : "同步完成后显示", 13, G.TextFaint, false, TextAnchor.MiddleCenter);
+				Message(view, ready ? "游戏数据里没有约稿谱面" : "同步完成后显示");
 				return;
 			}
 			width = Mathf.Min(G.BeginScroll(12, view, ref chartScroll, all.Count * ChartRowHeight), width);
@@ -466,17 +498,15 @@ namespace Sekai.SLPlayer
 				Rect row = new Rect(0f, i * ChartRowHeight, width, ChartRowHeight - 4f);
 				if (G.ListRow(row, on, 0x6D00 + c.id) && !on) creatorId = c.id;
 				if (Event.current.type != EventType.Repaint) continue;
-				string lv = DifficultyShort(c.Difficulty) + " " + c.playLevel;
+				string lv = LevelText(c.Difficulty, c.playLevel);
 				float lvWidth = G.Measure(lv, 12, false, ReSekaiFont.Mono) + 8f;
-				G.Line(new Rect(row.x + 14f, row.y + 6f, row.width - 36f - lvWidth, 24f), c.title, 14, G.TextColor, on);
-				G.Text(new Rect(row.xMax - 14f - lvWidth, row.y + 6f, lvWidth, 24f), lv, 12, DifficultyColor(c.Difficulty), true, TextAnchor.MiddleRight, false, ReSekaiFont.Mono);
+				G.Line(new Rect(row.x + 14f, row.y + 6f, row.width - 36f - lvWidth, 24f), c.title, 14, G.TextColor, on, TextAnchor.MiddleLeft, ReSekaiFont.Game);
+				G.Text(new Rect(row.xMax - 14f - lvWidth, row.y + 6f, lvWidth, 24f), lv, 12, Legible(DifficultyColor(c.Difficulty), 4.5f), true, TextAnchor.MiddleRight, false, ReSekaiFont.Mono);
 				string song = Master.GetMasterMusicAll(c.musicId)?.music?.title ?? ("#" + c.musicId);
 				G.Line(new Rect(row.x + 14f, row.y + 30f, row.width - 28f, 18f), Author(c) + " · " + song, 12, G.TextFaint);
 			}
 			G.EndScroll();
 		}
-
-		private static string DifficultyShort(MusicDifficulty d) => d == MusicDifficulty.none ? "?" : d.ToString().Substring(0, 3).ToUpperInvariant();
 
 		private static string Author(MasterCustomMusicScoreOfficialCreator c)
 		{
@@ -496,8 +526,9 @@ namespace Sekai.SLPlayer
 			G.Line(col.Take(20f, 12f), $"发布 {DateTimeOffset.FromUnixTimeMilliseconds(c.publishedStartAt).LocalDateTime:yyyy-MM-dd} · 谱面 {c.scoreId}", 12, G.TextDim);
 			if (!string.IsNullOrEmpty(c.description))
 			{
-				float h = Mathf.Max(22f, G.Measure(c.description, 13) / Mathf.Max(1f, col.W) * 22f + 22f);
-				G.Text(col.Take(Mathf.Min(h, 160f), 14f), c.description, 13, G.TextDim, false, TextAnchor.UpperLeft, true);
+				// Wrapped to the column (a plain label would run on in one line and be cut at its right edge).
+				float h = G.ParagraphHeight(c.description, 13, col.W);
+				G.Paragraph(col.Take(Mathf.Min(h, 160f), 14f), c.description, 13, G.TextDim);
 			}
 			SLCharts.Entry have = InLibrary(c);
 			Rect a = col.Take(44f, 18f);
@@ -543,7 +574,7 @@ namespace Sekai.SLPlayer
 			MasterCustomMusicScoreOfficialCreator c = tab == Tab.Creators ? CurrentCreator : null;
 			if (e == null && c == null)
 			{
-				G.Text(rect, tab == Tab.Charts ? "选择左边的谱面" : "选择左边的约稿谱面", 14, G.TextFaint, false, TextAnchor.MiddleCenter);
+				Message(rect, tab == Tab.Charts ? "选择左边的谱面" : "选择左边的约稿谱面", 14);
 				if (launcher.Busy) launcher.DrawBusy(new Rect(rect.x + 24f, rect.yMax - 108f, rect.width - 48f, 84f));
 				return;
 			}
@@ -553,7 +584,7 @@ namespace Sekai.SLPlayer
 			Rect bar = new Rect(rect.x + pad, rect.yMax - barHeight, rect.width - pad * 2f, barHeight);
 			if (e != null)
 			{
-				G.Fill(new Rect(bar.x, bar.y, bar.width, 1f), G.Hairline);
+				BottomBar(rect, bar.y);
 				Rect actions = compact ? new Rect(bar.x, bar.y + 10f, bar.width, 48f) : new Rect(bar.x, bar.y + 14f, bar.width, 72f);
 				if (!launcher.DrawBusy(actions)) DrawChartPlay(actions, e, compact);
 			}
