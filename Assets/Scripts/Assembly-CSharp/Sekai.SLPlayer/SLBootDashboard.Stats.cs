@@ -29,8 +29,8 @@ namespace Sekai.SLPlayer
 		/// <summary>Leaving the app or losing the focus mid-live (not a judgment colour: amber, not the LATE orange).</summary>
 		private static readonly Color InterruptColor = new Color32(0xF2, 0xC9, 0x4C, 0xFF);
 
-		// The colours above (and JudgeColors, WholeColor) are the dark share card's. As marks on the light panel they are
-		// deepened to 3 : 1 against white, hue kept; the greys become the palette's faint text grey. On the card (G.Dark)
+		// The colours above (and JudgeColors, WholeColor) are made for a dark ground. As marks on the light panel they are
+		// deepened to 3 : 1 against white, hue kept; the greys become the palette's faint text grey. On slate (G.Dark)
 		// these give the colours as they are.
 		private static Color FastMark => Legible(FastColor, 3f);
 		private static Color LateMark => Legible(LateColor, 3f);
@@ -65,7 +65,7 @@ namespace Sekai.SLPlayer
 		private static int offsetCurves = -1;
 
 		/// <summary>
-		/// The offset charts' style, which the share picture follows too: 曲线 (unless turned off) stands the spread upright on
+		/// The offset charts' style: 曲线 (unless turned off) stands the spread upright on
 		/// the time chart's offset axis, the notes coloured by judgment and a ±σ band; 柱状 is the histogram over the time chart.
 		/// </summary>
 		public static bool OffsetCurves
@@ -653,14 +653,14 @@ namespace Sekai.SLPlayer
 
 		private static void AxisLabel(Rect plot, float y, string text)
 		{
-			G.Text(new Rect(plot.x - 50f, y - 9f, 44f, 18f), text, 11, G.TextFaint, false, TextAnchor.MiddleRight, false, ReSekaiFont.Mono);
+			G.Text(new Rect(plot.x - 50f, y - 9f, 44f, 18f), text, 12, G.TextDim, false, TextAnchor.MiddleRight, false, ReSekaiFont.Mono);
 		}
 
 		private static void XLabel(Rect plot, float x, string text, TextAnchor anchor)
 		{
 			float w = 120f;
 			float left = anchor == TextAnchor.UpperLeft ? x : anchor == TextAnchor.UpperRight ? x - w : x - w / 2f;
-			G.Text(new Rect(left, plot.yMax + 3f, w, 16f), text, 11, G.TextFaint, false, anchor, false, ReSekaiFont.Mono);
+			G.Text(new Rect(left, plot.yMax + 3f, w, 16f), text, 12, G.TextDim, false, anchor, false, ReSekaiFont.Mono);
 		}
 
 		// ---- reading a chart: a tap (or a click) pins a readout where it lands; a mouse also shows one where it hovers.

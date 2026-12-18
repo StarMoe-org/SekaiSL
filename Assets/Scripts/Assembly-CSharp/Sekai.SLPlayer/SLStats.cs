@@ -44,6 +44,10 @@ namespace Sekai.SLPlayer
 			public int[] Skills;
 			public int[] Levels;
 
+			/// <summary>The deck's cards, leader first, and which show their trained picture (from 2.5.1 on; null before).</summary>
+			public int[] Cards;
+			public bool[] Trained;
+
 			/// <summary>The live settings: note speed, judgment timing adjustment, mirrored chart.</summary>
 			public float NoteSpeed;
 			public float TimingAdjust;
@@ -191,7 +195,7 @@ namespace Sekai.SLPlayer
 				Score = my.TotalScore, Perfect = my.PerfectCount, Great = my.GreatCount, Good = my.GoodCount, Bad = my.BadCount, Miss = my.MissCount,
 				MaxCombo = my.MaxCombo, Fast = my.FastCount, Late = my.LateCount, Speed = speed, V = 2,
 				Power = SLDeck.Current.Power > 0 ? Mathf.Clamp(SLDeck.Current.Power, SLDeck.MinPower, SLDeck.MaxPower) : SLMock.DeckPower,
-				Skills = SLMock.DeckSkills, Levels = SLMock.DeckLevels, Platform = Application.platform.ToString(), App = Application.version
+				Skills = SLMock.DeckSkills, Levels = SLMock.DeckLevels, Cards = SLMock.DeckCardIds, Trained = SLMock.DeckTrained, Platform = Application.platform.ToString(), App = Application.version
 			};
 			try
 			{

@@ -22,6 +22,9 @@ namespace Sekai.SLPlayer
 		/// <summary>The deck's cards, leader first.</summary>
 		public static int[] DeckCardIds { get; private set; } = new int[0];
 
+		/// <summary>Which of <see cref="DeckCardIds"/> show their trained picture.</summary>
+		public static bool[] DeckTrained { get; private set; } = new bool[0];
+
 		/// <summary>The deck's own total power (sum of the cards' CardUtility.GetTotalPower), what 卡组 uses without a power set.</summary>
 		public static int DeckPower { get; private set; }
 
@@ -112,6 +115,7 @@ namespace Sekai.SLPlayer
 			DeckInfo = string.Join(" ", deckCards.Select(u => u.cardId + ":" + CardUtility.GetTotalPower(M.GetMasterCard(u.cardId), u) + ":skill" + SkillOf(u) + "/" + u.skillLevel));
 			List<UserCard> deck = deckCards;
 			DeckCardIds = deck.Select(u => u.cardId).ToArray();
+			DeckTrained = deck.Select(u => u.defaultImage == "special_training").ToArray();
 			int Member(int i) => i < deck.Count ? deck[i].cardId : 0;
 			s.userRegistration = new UserRegistration { userId = MockUserId, platform = "android", registeredAt = (ulong)now };
 			s.userGamedata = new UserGamedata { userId = MockUserId, name = "SekaiSL", deck = DeckId, rank = 1 };

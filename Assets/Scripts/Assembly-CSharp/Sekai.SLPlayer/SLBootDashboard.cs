@@ -545,7 +545,7 @@ namespace Sekai.SLPlayer
 		/// <summary>Not cleared: the light neutral of the palette in force (the game's slate icon would be a hole on white).</summary>
 		private static Color MarkNone => G.Colors.Edge;
 
-		private static readonly Dictionary<(Color, float), Color> legible = new Dictionary<(Color, float), Color>();
+		private static readonly Dictionary<(Color, float, bool), Color> legible = new Dictionary<(Color, float, bool), Color>();
 
 		/// <summary>
 		/// One of the app's own bright colours (a difficulty, a judgment, FAST / LATE) made to stand <paramref name="ratio"/> : 1
@@ -555,7 +555,7 @@ namespace Sekai.SLPlayer
 		private static Color Legible(Color c, float ratio)
 		{
 			if (G.OnSlate) return c;
-			if (!legible.TryGetValue((c, ratio), out Color deep)) legible[(c, ratio)] = deep = G.Readable(c, ratio);
+			if (!legible.TryGetValue((c, ratio, G.Night), out Color deep)) legible[(c, ratio, G.Night)] = deep = G.Readable(c, ratio);
 			return deep;
 		}
 
@@ -795,10 +795,10 @@ namespace Sekai.SLPlayer
 			string number = SLSongs.IsOwn(music.id) ? "自制" : "No. " + music.id;
 			float tagWidth = G.TagWidth(number, 12);
 			float jacketSize = compact ? 52f : 96f;
-			// The jacket in a white frame, flat (no shadow).
+			// The jacket in a white frame (深色: a faint light one), flat (no shadow).
 			Rect jacketRect = new Rect(hero.x + pad, hero.y + (heroHeight - jacketSize) / 2f, jacketSize, jacketSize);
 			float frame = compact ? 2f : 3f, jacketRadius = compact ? 9f : 14f;
-			G.Round(new Rect(jacketRect.x - frame, jacketRect.y - frame, jacketSize + frame * 2f, jacketSize + frame * 2f), jacketRadius + frame, Color.white);
+			G.Round(new Rect(jacketRect.x - frame, jacketRect.y - frame, jacketSize + frame * 2f, jacketSize + frame * 2f), jacketRadius + frame, G.FrameColor);
 			DrawJacket(jacketRect, music, true, jacketRadius);
 			float left = hero.x + pad + jacketSize + (compact ? 12f : 22f);
 			float titleWidth = hero.xMax - pad - left;
@@ -855,10 +855,10 @@ namespace Sekai.SLPlayer
 			GUI.enabled = was;
 		}
 
-		/// <summary>The bottom bar of a detail panel (as SekaiMV's): a shade off the panel's white under a hairline across it.</summary>
+		/// <summary>The bottom bar of a detail panel (as SekaiMV's): a shade off the panel (G.FootColor) under a hairline across it.</summary>
 		private static void BottomBar(Rect panel, float top)
 		{
-			G.RoundCorners(new Rect(panel.x, top, panel.width, panel.yMax - top), new Vector4(0f, 0f, 20f, 20f), G.Hex(0xFAFAFE));
+			G.RoundCorners(new Rect(panel.x, top, panel.width, panel.yMax - top), new Vector4(0f, 0f, 20f, 20f), G.FootColor);
 			G.Fill(new Rect(panel.x, top, panel.width, 1.5f), G.Hairline);
 		}
 

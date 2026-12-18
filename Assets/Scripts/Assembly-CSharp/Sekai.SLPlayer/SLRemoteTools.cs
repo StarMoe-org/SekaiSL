@@ -104,11 +104,11 @@ namespace ReSekai
 					Schema = Schema("{\"id\":{\"type\":\"integer\",\"description\":\"歌曲编号：给了就列这首歌各难度的本机最高成绩\"}}"),
 					Description = "上一局的成绩（判定数、连击、FAST/LATE），或一首歌各难度的本机最高成绩。" },
 				new Tool { Name = "stats", Run = (r, c) => r.Stats(c),
-					Schema = Schema("{\"action\":{\"type\":\"string\",\"enum\":[\"entries\",\"plays\",\"notes\",\"show\",\"share\",\"replay\"],\"default\":\"entries\",\"description\":\"entries 每首歌每个难度的次数和概况；plays 演奏记录（成绩、判定数、平均偏差、标准差）；notes 再加上每个音符的时间、偏差、判定和种类；show 在面板上打开统计页（key、scroll 页面滚动、from/to 歌曲时间窗口，秒；id 判定偏差只看这一局，pooled true = 最近几局叠加）；share 生成一局的成绩图（id，不给 = 最近一局；layout landscape / portrait；close 默认 true）；replay 重放一局（id，不给 = 最近一局）\"},"
+					Schema = Schema("{\"action\":{\"type\":\"string\",\"enum\":[\"entries\",\"plays\",\"notes\",\"show\",\"share\",\"replay\"],\"default\":\"entries\",\"description\":\"entries 每首歌每个难度的次数和概况；plays 演奏记录（成绩、判定数、平均偏差、标准差）；notes 再加上每个音符的时间、偏差、判定和种类；show 在面板上打开统计页（key、scroll 页面滚动、from/to 歌曲时间窗口，秒；id 判定偏差只看这一局，pooled true = 最近几局叠加）；share 生成一局的成绩图（id，不给 = 最近一局；style 样式，layout landscape / portrait，theme light / dark，不给 = 面板里上次选的；close 默认 true）；replay 重放一局（id，不给 = 最近一局）\"},"
 						+ "\"key\":{\"type\":\"string\",\"description\":\"只看一首歌的一个难度（entries 的 key，如 830:expert）；不给 = 全部\"},"
 						+ "\"id\":{\"type\":\"integer\",\"description\":\"notes：只要这一局（plays 的 id）\"},\"limit\":{\"type\":\"integer\",\"default\":20,\"description\":\"最近几局（0 = 全部）\"},"
 						+ "\"scroll\":{\"type\":\"number\"},\"from\":{\"type\":\"number\"},\"to\":{\"type\":\"number\"},"
-						+ "\"layout\":{\"type\":\"string\",\"enum\":[\"landscape\",\"portrait\"]},\"close\":{\"type\":\"boolean\"}}"),
+						+ "\"style\":{\"type\":\"string\",\"enum\":[\"曲绘\",\"打点\",\"大字\",\"结算\"]},\"layout\":{\"type\":\"string\",\"enum\":[\"landscape\",\"portrait\"]},\"theme\":{\"type\":\"string\",\"enum\":[\"light\",\"dark\"]},\"close\":{\"type\":\"boolean\"}}"),
 					Description = "本机的演奏统计，给分析用：哪些歌打了几次、每局成绩，以及每个音符按早或按晚了多少毫秒（正 = 早，负 = 晚，变速已换算成真实时间）。" },
 				new Tool { Name = "screenshot", Run = (r, c) => r.Screenshot(c),
 					Schema = Schema("{" + widthArg + ",\"ui\":{\"type\":\"boolean\",\"default\":false,\"description\":\"同时返回能点的界面元素（同 ui action=list）\"}}"),
@@ -527,12 +527,20 @@ namespace ReSekai
 				long? id = (long?)c.Args["id"];
 				SLStats.Play p = id.HasValue ? SLStats.All.FirstOrDefault(x => x.At == id.Value) : SLStats.All.LastOrDefault();
 				if (p == null) throw new ArgumentException("没有这一局（id 用 plays 返回的）");
+				SLBootDashboard.ShareLook look = SLBootDashboard.SavedShareLook;
+				if (c.Args["style"] != null)
+				{
+					look.Style = Array.IndexOf(SLBootDashboard.ShareStyles, (string)c.Args["style"]);
+					if (look.Style < 0) throw new ArgumentException("style 只能是 " + string.Join("、", SLBootDashboard.ShareStyles));
+				}
+				if (c.Args["layout"] != null) look.Portrait = (string)c.Args["layout"] == "portrait";
+				if (c.Args["theme"] != null) look.Dark = (string)c.Args["theme"] == "dark";
 				byte[] png = null;
 				string error = null;
-				yield return dash.RemoteShare(p, (string)c.Args["layout"] == "portrait", (bool?)c.Args["close"] ?? true, (b, e) => { png = b; error = e; });
+				yield return dash.RemoteShare(p, look, (bool?)c.Args["close"] ?? true, (b, e) => { png = b; error = e; });
 				if (png == null) throw new InvalidOperationException(error ?? "生成失败");
 				c.Image(png, true);
-				c.Text($"成绩图 {p.Key} {(string)c.Args["layout"] ?? "landscape"} {png.Length / 1024} KB");
+				c.Text($"成绩图 {p.Key} {SLBootDashboard.ShareStyles[look.Style]} {(look.Portrait ? "portrait" : "landscape")} {(look.Dark ? "dark" : "light")} {png.Length / 1024} KB");
 				break;
 			}
 			case "show":
