@@ -16,17 +16,20 @@ namespace Sekai.SLPlayer
 		private float scale;
 		private string key;
 
-		/// <summary>True when the chart must be drawn again (then draw the marks and call <see cref="Apply"/>).</summary>
 		/// <summary>Texture pixels across, and pixels per GUI unit (draw one column per pixel with these).</summary>
 		public int Pixels => w;
 
 		public float Scale => scale;
 
-		public bool Begin(Rect r, string dataKey) => Begin(r, dataKey, G.Scale);
+		/// <summary>Texture pixels down.</summary>
+		public int Rows => h;
+
+		/// <summary>At the screen's own pixels; drawn again when the page turns light or dark.</summary>
+		public bool Begin(Rect r, string dataKey) => Begin(r, G.Night ? dataKey + "|night" : dataKey, G.Scale);
 
 		/// <summary>
 		/// Starts drawing for <paramref name="r"/> at <paramref name="s"/> texture pixels per GUI unit; false when the texture
-		/// already holds this key at this size (nothing to draw).
+		/// already holds this key at this size (nothing to draw), else draw the marks and call <see cref="Apply"/>.
 		/// </summary>
 		public bool Begin(Rect r, string dataKey, float s)
 		{
@@ -75,6 +78,32 @@ namespace Sekai.SLPlayer
 			{
 				int row = (h - 1 - y) * w;
 				for (int x = ax; x < bx; x++) Blend(row + x, c32);
+			}
+		}
+
+		/// <summary>
+		/// One row of pixels (counted from the top) from x0 to x1, the pixels at its ends drawn as strong as they are covered:
+		/// a shape drawn row by row has smooth sides.
+		/// </summary>
+		public void Row(int row, float x0, float x1, Color c)
+		{
+			if (row >= 0 && row < h) Strip((h - 1 - row) * w, 1, w, x0, x1, c);
+		}
+
+		/// <summary>One column of pixels from y0 down to y1, as <see cref="Row"/>.</summary>
+		public void Column(int column, float y0, float y1, Color c)
+		{
+			if (column >= 0 && column < w) Strip((h - 1) * w + column, -w, h, y0, y1, c);
+		}
+
+		private void Strip(int first, int step, int count, float from, float to, Color c)
+		{
+			float a = Mathf.Clamp(from * scale, 0f, count), b = Mathf.Clamp(to * scale, 0f, count);
+			for (int i = Mathf.FloorToInt(a); i < b; i++)
+			{
+				Color32 k = c;
+				k.a = (byte)(k.a * (Mathf.Min(b, i + 1) - Mathf.Max(a, i)));
+				Blend(first + i * step, k);
 			}
 		}
 

@@ -161,8 +161,14 @@ namespace Sekai.SLPlayer
 			public int LateN;
 			public float LateMean;
 
+			/// <summary>The P95 区间: the middle 95% of the offsets lie between these (the 2.5% and the 97.5% point).</summary>
+			public float Lo, Hi;
+
 			/// <summary>Half the width of the 95% confidence interval of the mean.</summary>
 			public float Ci95 => N > 1 ? 1.96f * Sd / Mathf.Sqrt(N) : 0f;
+
+			/// <summary>Enough notes for a P95 区间 to say anything.</summary>
+			public bool HasP95 => N >= 10;
 		}
 
 		/// <summary>FAST / LATE split at the game's just window (LiveConfig.JustPerfectJudgeTimeHalf).</summary>
@@ -173,9 +179,11 @@ namespace Sekai.SLPlayer
 			var s = new Summary();
 			double sum = 0, sq = 0, fast = 0, late = 0;
 			float just = JustHalfMs;
+			var sorted = new List<int>();
 			foreach (int o in offsets)
 			{
 				if (o == None) continue;
+				sorted.Add(o);
 				s.N++;
 				sum += o;
 				sq += (double)o * o;
@@ -195,7 +203,18 @@ namespace Sekai.SLPlayer
 			s.Sd = s.N > 1 ? (float)Math.Sqrt(Math.Max(0.0, (sq - sum * sum / s.N) / (s.N - 1))) : 0f;
 			s.FastMean = s.FastN > 0 ? (float)(fast / s.FastN) : 0f;
 			s.LateMean = s.LateN > 0 ? (float)(late / s.LateN) : 0f;
+			sorted.Sort();
+			s.Lo = Quantile(sorted, 0.025f);
+			s.Hi = Quantile(sorted, 0.975f);
 			return s;
+		}
+
+		/// <summary>The value a part <paramref name="q"/> of the sorted values lies below (between two values by proportion).</summary>
+		private static float Quantile(List<int> sorted, float q)
+		{
+			float at = q * (sorted.Count - 1);
+			int i = Mathf.FloorToInt(at);
+			return Mathf.Lerp(sorted[i], sorted[Mathf.Min(i + 1, sorted.Count - 1)], at - i);
 		}
 
 		/// <summary>"偏早 3.2 ms" / "偏晚 …" / "正好".</summary>
@@ -204,5 +223,15 @@ namespace Sekai.SLPlayer
 			if (Mathf.Abs(meanMs) < 0.05f) return "不早不晚";
 			return (meanMs > 0f ? "偏早 " : "偏晚 ") + Mathf.Abs(meanMs).ToString("0.0") + " ms";
 		}
+
+		/// <summary>An offset in whole ms by its side: "早 32", "晚 34", "0".</summary>
+		public static string Side(float ms)
+		{
+			int v = Mathf.RoundToInt(ms);
+			return v > 0 ? "早 " + v : v < 0 ? "晚 " + -v : "0";
+		}
+
+		/// <summary>The notes between two offsets: "晚 34～早 32 ms".</summary>
+		public static string Span(float lo, float hi) => Side(lo) + "～" + Side(hi) + " ms";
 	}
 }

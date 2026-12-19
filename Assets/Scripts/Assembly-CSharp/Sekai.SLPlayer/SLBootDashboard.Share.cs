@@ -40,11 +40,9 @@ namespace Sekai.SLPlayer
 		private bool shareLoading;
 		private string shareError;
 
-		private readonly SLPlot shareHist = new SLPlot();
-
-		/// <summary>Every card is drawn afresh (a new key for the plots).</summary>
+		/// <summary>Every card is drawn afresh (a new key for the plot).</summary>
 		private int cardDraws;
-		private readonly SLPlot shareSong = new SLPlot();
+		private readonly SLPlot sharePlot = new SLPlot();
 
 		/// <summary>How the card looks: the design (<see cref="ShareStyles"/>), light or dark, landscape or portrait.</summary>
 		internal struct ShareLook
@@ -61,12 +59,6 @@ namespace Sekai.SLPlayer
 			Style = Mathf.Clamp(PlayerPrefs.GetInt(PrefShareStyle, 0), 0, ShareStyles.Length - 1),
 			Dark = PlayerPrefs.GetInt(PrefShareDark, G.Night ? 1 : 0) != 0,
 			Portrait = PlayerPrefs.GetInt(PrefSharePortrait, Application.isMobilePlatform ? 1 : 0) != 0
-		};
-
-		private static readonly Color[] JudgeColors =
-		{
-			new Color32(0xC9, 0xA8, 0xFF, 0xFF), new Color32(0xFF, 0x7E, 0xB6, 0xFF), new Color32(0x6F, 0xD3, 0xA8, 0xFF),
-			new Color32(0x8F, 0xA3, 0xC7, 0xFF), new Color32(0x5A, 0x61, 0x70, 0xFF)
 		};
 
 		private static readonly string[] JudgeNames = { "PERFECT", "GREAT", "GOOD", "BAD", "MISS" };

@@ -16,10 +16,6 @@ namespace Sekai.MusicScoreMaker.Ingame.Views
 		[global::UnityEngine.SerializeField]
 		private global::Sekai.LiveModeButton _liveModeButton;
 
-		private bool _isMidStartMvForced;
-
-		private global::Sekai.LiveSettingData.LiveModeType _savedLiveModeTypeBeforeForce;
-
 		public void Setup(int musicId)
 		{
 			if (_enableSetStartMusicTimeMsToggle != null)
@@ -46,24 +42,10 @@ namespace Sekai.MusicScoreMaker.Ingame.Views
 				if (masterMusicAll != null)
 				{
 					_liveModeButton.SetupLiveMode(masterMusicAll, isCheckParameter: true);
-					if (global::Sekai.MusicScoreMaker.Ingame.Utilities.MusicScoreMakerSettingsManager.TryGetTestPlayLiveModeType(out var liveModeType))
-					{
-						_liveModeButton.SelectLiveMode(liveModeType);
-					}
+					// SekaiSL: always the plain 2D background, as SLLaunch.Play has it (the 3D MVs are cropped; loading one never ends).
+					_liveModeButton.SelectLiveMode(global::Sekai.LiveSettingData.LiveModeType.Low);
+					_liveModeButton.SetChangeButtonEnabled(enabled: false);
 				}
-			}
-			if (_enableSetStartMusicTimeMsToggle != null && _liveModeButton != null)
-			{
-				_enableSetStartMusicTimeMsToggle.onValueChanged.RemoveListener(OnMidStartToggleChanged);
-				_enableSetStartMusicTimeMsToggle.onValueChanged.AddListener(OnMidStartToggleChanged);
-				if (_enableSetStartMusicTimeMsToggle.isOn)
-				{
-					ForceToLowMvMode();
-					return;
-				}
-				global::Sekai.LiveModeButton liveModeButton = _liveModeButton;
-				_isMidStartMvForced = false;
-				liveModeButton.RefreshChangeButtonEnabled();
 			}
 		}
 
@@ -93,39 +75,6 @@ namespace Sekai.MusicScoreMaker.Ingame.Views
 			return global::Sekai.MusicCategory.none;
 		}
 
-		private void OnMidStartToggleChanged(bool isOn)
-		{
-			if (isOn)
-			{
-				ForceToLowMvMode();
-			}
-			else
-			{
-				RestoreMvMode();
-			}
-		}
-
-		private void ForceToLowMvMode()
-		{
-			if (!_isMidStartMvForced)
-			{
-				global::Sekai.LiveSettingData.LiveModeType savedLiveModeTypeBeforeForce = _liveModeButton.Get();
-				global::Sekai.LiveModeButton liveModeButton = _liveModeButton;
-				_savedLiveModeTypeBeforeForce = savedLiveModeTypeBeforeForce;
-				_isMidStartMvForced = true;
-				liveModeButton.SelectLiveMode(global::Sekai.LiveSettingData.LiveModeType.Low);
-				_liveModeButton.SetChangeButtonEnabled(enabled: false);
-			}
-		}
-
-		private void RestoreMvMode()
-		{
-			global::Sekai.LiveModeButton liveModeButton = _liveModeButton;
-			_isMidStartMvForced = false;
-			liveModeButton.SelectLiveMode(_savedLiveModeTypeBeforeForce);
-			_liveModeButton.RefreshChangeButtonEnabled();
-		}
-
 		protected override void OnClickOK()
 		{
 			ApplyData();
@@ -141,15 +90,6 @@ namespace Sekai.MusicScoreMaker.Ingame.Views
 			if (_autoPlayToggle != null)
 			{
 				global::Sekai.MusicScoreMaker.Ingame.Utilities.MusicScoreMakerSettingsManager.AutoPlayEnabled = _autoPlayToggle.isOn;
-			}
-			if (_liveModeButton != null)
-			{
-				if (_isMidStartMvForced)
-				{
-					global::Sekai.MusicScoreMaker.Ingame.Utilities.MusicScoreMakerSettingsManager.SaveSettingData();
-					return;
-				}
-				global::Sekai.MusicScoreMaker.Ingame.Utilities.MusicScoreMakerSettingsManager.SetTestPlayLiveModeType(_liveModeButton.Get());
 			}
 			global::Sekai.MusicScoreMaker.Ingame.Utilities.MusicScoreMakerSettingsManager.SaveSettingData();
 		}

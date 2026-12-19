@@ -2449,6 +2449,25 @@ namespace Sekai.MusicScoreMaker.Ingame.Presenters
 			{
 				enumerator.Dispose();
 			}
+			// SekaiSL: the rest of the method was lost in the import (game: MusicScoreMakerPresenter.SelectedChangeButton).
+			if (num2 == 0)
+			{
+				return;
+			}
+			if (num2 != array.Length)
+			{
+				global::System.Array.Resize(ref array, num2);
+			}
+			if (!global::Sekai.MusicScoreMaker.Ingame.Utilities.MusicScoreMakerUtility.IsSameNoteGroup(array, _model.MusicScoreMakerData.GetNoteIdCacheOrRebuild(), out global::Sekai.MusicScoreMaker.Ingame.Utilities.NoteGroupType groupType))
+			{
+				return;
+			}
+			global::CP.SingletonMonoBehaviour<global::Sekai.MusicScoreMaker.Ingame.Events.MusicScoreMakerEventDispatcher>.Instance.Publish(new global::Sekai.MusicScoreMaker.Ingame.Events.ShowNoteChangeSubWindowEvent());
+			global::CP.SingletonMonoBehaviour<global::Sekai.MusicScoreMaker.Ingame.Events.MusicScoreMakerEventDispatcher>.Instance.Publish(new global::Sekai.MusicScoreMaker.Ingame.Events.ShowNoteChangeButtonsEvent
+			{
+				GroupType = groupType,
+				SelectedNotes = array
+			});
 		}
 
 		private void DisposeNoteEventDispatcher()

@@ -98,7 +98,7 @@ namespace Sekai
 			dictionary.Add("Cancel", onClickReturnToEditor);
 			dictionary.Add("Retry", onClickRetry);
 			dictionary.Add("Resume", onClickResume);
-			
+			ScreenManager.Instance.ShowMultiButtonDialog<global::Sekai.MusicScoreMaker.Ingame.UI.MusicScoreMakerTestPlayPauseDialog>(DialogType.MusicScoreMakerTestPlayPauseDialog, dictionary, DisplayLayerType.Layer_Dialog, DialogSize.Manual, allowCloseExternal: false);
 		}
 
 		public void ShowMusicScoreMakerFullComboCheckPauseDialog(global::System.Action onClickResume, global::System.Action onClickReturnToEditor, global::System.Action onClickRetry)

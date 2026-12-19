@@ -208,8 +208,14 @@ namespace Sekai.Core.Live
 
 		public void ShowPauseDialog()
 		{
-			// SekaiSL: the editor's test-play pause dialogs come back with the editor (resekai SoloLiveController.ShowPauseDialog).
-			liveOutUIController.ShowPauseDialog(OnResume, OnRetireConfirm, OnRetryConfirm);
+			if (BootData.MusicData.IsTestPlay)
+			{
+				liveOutUIController.ShowMusicScoreMakerTestPlayPauseDialog(OnResume, OnReturnToMusicScoreMaker, OnTestPlayRetryConfirm);
+			}
+			else
+			{
+				liveOutUIController.ShowPauseDialog(OnResume, OnRetireConfirm, OnRetryConfirm);
+			}
 		}
 
 		private void OnReturnToMusicScoreMaker()
@@ -348,7 +354,8 @@ namespace Sekai.Core.Live
 			{
 				_isTestPlayFinishedCalled = true;
 				state = State.Wait;
-				// SekaiSL: the full combo hash and the test-play finish dialog come back with the editor.
+				// SekaiSL: the full combo check and its hash only serve publishing, which is cropped.
+				liveOutUIController.ShowMusicScoreMakerTestPlayFinishDialog(Retry, CallPreExit);
 			}
 		}
 
@@ -393,8 +400,7 @@ namespace Sekai.Core.Live
 
 		private void OnTestPlayConfirmCancel()
 		{
-			// SekaiSL: the editor's test-play pause dialog comes back with the editor.
-			liveOutUIController.ShowPauseDialog(OnResume, OnRetireConfirm, OnRetryConfirm);
+			liveOutUIController.ShowMusicScoreMakerTestPlayPauseDialog(OnResume, OnReturnToMusicScoreMaker, OnTestPlayRetryConfirm);
 		}
 
 		public override void PreExit(float delay = 0f, float waitTime = 4f)
