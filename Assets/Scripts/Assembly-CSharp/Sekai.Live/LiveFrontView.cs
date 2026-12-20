@@ -534,7 +534,14 @@ namespace Sekai.Live
 			global::Sekai.MasterMusic music = baseLiveController.BootData.MusicData.Music;
 			SkillView skillView = this.skillView;
 			float fillerSec = music.fillerSec;
-			skillView.OnUpdate(time - fillerSec);
+			try
+			{
+				skillView.OnUpdate(time - fillerSec);
+			}
+			catch (global::System.Exception ex)
+			{
+				global::Sekai.SLPlayer.SLFaults.Report("技能画面", ex, time - fillerSec); // SekaiSL: the notes still move
+			}
 			notesViewManager.OnUpdate(time - fillerSec);
 			longTapEffectView.Excute(time - fillerSec);
 			UpdateLaneMask();

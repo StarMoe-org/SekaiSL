@@ -298,6 +298,40 @@ namespace Sekai.Live
 			}
 		}
 
+		/// <summary>
+		/// SekaiSL: Excute, where an error stays with this note (SLFaults) and does not end the live's whole update. A note
+		/// that still fails after its time has passed is taken off as a miss, or the live could never finish.
+		/// </summary>
+		public void ExcuteGuarded(MusicScoreInfo currentFrameInfo, float offsetTime)
+		{
+			try
+			{
+				Excute(currentFrameInfo, offsetTime);
+			}
+			catch (global::System.Exception ex)
+			{
+				global::Sekai.SLPlayer.SLFaults.Report("音符", ex, currentFrameInfo.time, this);
+				if (State != NoteState.Done && currentFrameInfo.time > (childNote ?? this).MusicScoreInfo.time + 0.5f)
+				{
+					GiveUp(currentFrameInfo.time);
+				}
+			}
+		}
+
+		private void GiveUp(float time)
+		{
+			try
+			{
+				JudgeInfo = (result: HasJudgment ? NoteResult.Miss : NoteResult.Pass, description: NoteResultDescription.None);
+				State = NoteState.Done;
+			}
+			catch (global::System.Exception ex)
+			{
+				state = NoteState.Done;
+				global::Sekai.SLPlayer.SLFaults.Report("移除音符", ex, time, this);
+			}
+		}
+
 		protected float CalcProgress(MusicScoreInfo currentFrameInfo, float offsetTime)
 		{
 			float num = offsetTime;

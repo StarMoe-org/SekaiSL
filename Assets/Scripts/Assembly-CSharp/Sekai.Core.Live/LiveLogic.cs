@@ -525,7 +525,7 @@ namespace Sekai.Core.Live
 								break;
 							}
 						}
-						noteBase.Excute(currentFrameInfo, num3);
+						noteBase.ExcuteGuarded(currentFrameInfo, num3);
 						if (noteBase.State != global::Sekai.Live.NoteState.Done)
 						{
 							UpdateJudgmentNoteArray(ref note);
@@ -557,7 +557,7 @@ namespace Sekai.Core.Live
 					global::Sekai.Live.NoteBase note2 = noteBase2;
 					if (!IsJudgeTimingTimeOffsetNote(num7, ref note2))
 					{
-						noteBase2.Excute(currentFrameInfo, num7);
+						noteBase2.ExcuteGuarded(currentFrameInfo, num7);
 						if (noteBase2.State != global::Sekai.Live.NoteState.Done)
 						{
 							UpdateJudgmentNoteArray(ref note2);

@@ -1633,6 +1633,7 @@ namespace Sekai.MusicScoreMaker.Ingame.Presenters
 		private void DisposePlaybackEventDispatcher()
 		{
 			DisposeTapSe();
+			StopLongNoteSe(); // SekaiSL: left while playing — the cancelled loop no longer gets to its own stop
 			global::Sekai.Extensions.CancellationTokenSourceExtensions.SafeDispose(ref _musicUpdateCts);
 			global::Sekai.Extensions.CancellationTokenSourceExtensions.SafeDispose(ref _musicReadyCts);
 			global::CP.SingletonMonoBehaviour<global::Sekai.MusicScoreMaker.Ingame.Events.MusicScoreMakerEventDispatcher>.Instance.Remove<global::Sekai.MusicScoreMaker.Ingame.Events.SwitchPlayPauseMusicEvent, bool>(SwitchPlayPauseMusic);
@@ -1907,9 +1908,7 @@ namespace Sekai.MusicScoreMaker.Ingame.Presenters
 				}
 				if (isLongFirst)
 				{
-					string cueName = ((type != global::Sekai.Live.NoteType.Critical) ? global::Sekai.Live.LiveSoundDefine.SE_LIVE_LONG : global::Sekai.Live.LiveSoundDefine.SE_LIVE_LONG_CRITICAL);
-					uint value2 = global::CP.SingletonMonoBehaviour<global::Sekai.SoundManager>.Instance.PlayIngameSE(cueName);
-					_longPlaybackIds[type] = value2;
+					StartLongNoteSe(type);
 				}
 				if (isLongEnd)
 				{
@@ -1946,14 +1945,23 @@ namespace Sekai.MusicScoreMaker.Ingame.Presenters
 					global::Sekai.MusicScoreMaker.Ingame.Models.MusicScoreNoteBase musicScoreNoteBase2 = musicScoreNoteBase.FindEndNote(noteIdCacheOrRebuild);
 					if (musicScoreNoteBase2 != null && musicScoreNoteBase2.ticks > currentTicks)
 					{
-						string cueName = ((musicScoreNoteBase.type != global::Sekai.Live.NoteType.Critical) ? global::Sekai.Live.LiveSoundDefine.SE_LIVE_LONG : global::Sekai.Live.LiveSoundDefine.SE_LIVE_LONG_CRITICAL);
-						uint value = global::CP.SingletonMonoBehaviour<global::Sekai.SoundManager>.Instance.PlayIngameSE(cueName);
-						_longPlaybackIds[musicScoreNoteBase.type] = value;
+						StartLongNoteSe(musicScoreNoteBase.type);
 					}
 				}
 				model = _model;
 				num++;
 			}
+		}
+
+		/// <summary>
+		/// SekaiSL: only one id is kept per type, so the hold sound that is still on ends first. The game leaves that to the cue's
+		/// own limit of one; where that does not act (macOS up to 2.5.2), holds that overlap left a sound nobody could stop.
+		/// </summary>
+		private void StartLongNoteSe(global::Sekai.Live.NoteType type)
+		{
+			StopLongNoteSe(type);
+			string cueName = ((type != global::Sekai.Live.NoteType.Critical) ? global::Sekai.Live.LiveSoundDefine.SE_LIVE_LONG : global::Sekai.Live.LiveSoundDefine.SE_LIVE_LONG_CRITICAL);
+			_longPlaybackIds[type] = global::CP.SingletonMonoBehaviour<global::Sekai.SoundManager>.Instance.PlayIngameSE(cueName);
 		}
 
 		private void StopLongNoteSe(global::Sekai.Live.NoteType? type = null)

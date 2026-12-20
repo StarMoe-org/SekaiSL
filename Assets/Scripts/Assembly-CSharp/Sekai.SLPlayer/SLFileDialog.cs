@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Sekai.SLPlayer
 {
 	/// <summary>
-	/// The system's open and save file dialogs (Windows: comdlg32). Elsewhere Supported is false and the panel offers the
+	/// The system's open and save file dialogs (Windows: comdlg32; macOS: ReSekaiMac). Elsewhere Supported is false and the panel offers the
 	/// import folder instead. The dialog is modal: the game waits until it closes.
 	/// </summary>
 	public static class SLFileDialog
@@ -87,6 +87,23 @@ namespace Sekai.SLPlayer
 				Marshal.FreeHGlobal(buffer);
 			}
 		}
+#elif UNITY_STANDALONE_OSX && !UNITY_EDITOR
+		public static bool Supported => true;
+
+		/// <summary>The filter's patterns as extensions: "名称|*.a;*.b|…". A Mac panel has no list of filters, so the first one counts.</summary>
+		private static string Show(bool save, string title, string filter, string initialDir, string fileName, string defExt)
+		{
+			try
+			{
+				if (save) return ReSekai.ReSekaiMac.SaveFile(title, fileName, defExt);
+				return ReSekai.ReSekaiMac.OpenFile(title, filter.Split('|')[1].Replace("*.", string.Empty).Split(';'));
+			}
+			catch (Exception ex)
+			{
+				Debug.LogException(ex);
+				return null;
+			}
+		}
 #else
 		public static bool Supported => false;
 
@@ -125,7 +142,11 @@ namespace Sekai.SLPlayer
 		public static void OpenFolder(string path)
 		{
 			Directory.CreateDirectory(path);
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+			Application.OpenURL(new Uri(path).AbsoluteUri); // the folder is in "Application Support": macOS opens no address with a space in it
+#else
 			Application.OpenURL("file:///" + path.Replace('\\', '/'));
+#endif
 		}
 	}
 }

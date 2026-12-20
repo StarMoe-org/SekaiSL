@@ -3,13 +3,13 @@
 #ifndef RS_ACB_H
 #define RS_ACB_H
 #include "rs_utf.h"
-typedef struct { int id; const char *name; int64_t length_ms; int ref_type, ref_index; int waves; } rs_cue;
+typedef struct { int id; const char *name; int64_t length_ms; int ref_type, ref_index; int waves; int limit, limit_first; } rs_cue;   /* limit: how many may sound at once, 0 = any number; limit_first: the new one gives way, not the oldest */
 typedef struct { int awb_id; int streaming; int encode; int channels; int rate; int64_t samples; int loop; } rs_wave;
 typedef struct rs_acb {
 	uint8_t *data; size_t size;                 /* own copy of the .acb */
 	uint8_t *awb; size_t awb_size;              /* own copy of the streaming .awb, if a path was given and it exists */
-	rs_utf head, cue, cuename, wave, synth, seq, track, event, blockseq;
-	int has_synth, has_seq, has_track, has_event, has_blockseq;
+	rs_utf head, cue, cuename, wave, synth, seq, track, event, blockseq, seqcmd;
+	int has_synth, has_seq, has_track, has_event, has_blockseq, has_seqcmd;
 	rs_cue *cues; int ncues;
 	size_t mem_awb_off, mem_awb_len;            /* the AWB stored inside the .acb */
 	int refs;                                   /* playbacks using it */

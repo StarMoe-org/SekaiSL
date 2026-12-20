@@ -155,7 +155,14 @@ namespace Sekai.Core.Live
 			int num2 = 0;
 			while (true)
 			{
-				liveViews[(nint)num].OnUpdate(time);
+				try
+				{
+					liveViews[(nint)num].OnUpdate(time);
+				}
+				catch (global::System.Exception ex)
+				{
+					global::Sekai.SLPlayer.SLFaults.Report("画面 " + liveViews[(nint)num].GetType().Name, ex, time); // SekaiSL
+				}
 				if (num2 + 1 >= liveViews.Length)
 				{
 					break;

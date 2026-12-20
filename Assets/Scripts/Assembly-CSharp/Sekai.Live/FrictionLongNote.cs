@@ -65,7 +65,7 @@ namespace Sekai.Live
 						currentNote = this;
 						break;
 					}
-					NoteList[num2].Excute(currentFrameInfo, num3);
+					NoteList[num2].ExcuteGuarded(currentFrameInfo, num3);
 					noteList = NoteList;
 					num2++;
 					continue;

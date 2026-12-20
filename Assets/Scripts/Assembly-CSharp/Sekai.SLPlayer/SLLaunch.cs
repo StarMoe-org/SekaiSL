@@ -42,6 +42,8 @@ namespace Sekai.SLPlayer
 			public SLReplay.Recording Recording;
 			/// <summary>For a replay: the recording's header (its original result, to compare); null otherwise.</summary>
 			public SLReplay.Header Replayed;
+			/// <summary>The errors inside the live (SLFaults) as text; null when there were none.</summary>
+			public string Faults;
 		}
 
 		public static Kind Pending { get; private set; }
@@ -316,6 +318,7 @@ namespace Sekai.SLPlayer
 					Auto = Auto,
 					Perfect = Perfect,
 					Timing = SLTiming.Take(),
+					Faults = SLFaults.Take(),
 					Speed = speed,
 					ChartId = Chart?.Id,
 					Result = OutGameController.BootData.BootScreenType == MenuScreenType.FreeLiveResult ? Users.FreeLiveResultData : null
@@ -367,6 +370,7 @@ namespace Sekai.SLPlayer
 			bool want120 = LiveSettingData.LoadFromStorage()?.Use120FPS == true;
 			if (SLAndroidFiles.RefreshRate(want120 ? 120f : 0f, true) > 0f) Application.targetFrameRate = 120;
 			SLTiming.Reset();
+			SLFaults.Reset();
 			SLMock.Refresh();
 			float wanted = SLReplay.PlayingHead?.Speed ?? SpeedSetting;
 			speed = BGMPlayer.CanPlayAtSpeed(wanted) ? wanted : 1f;

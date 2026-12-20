@@ -151,10 +151,24 @@ namespace Sekai.SLPlayer
 				launcher.Net = online ? ReSekaiLauncher.NetState.Online : ReSekaiLauncher.NetState.Offline;
 				BuildMusicList();
 				SLNames.RefreshAsync(online).Forget();
+				ShowFaults();
 				return;
 			}
 			started = true;
 			SyncAsync(false).Forget();
+		}
+
+		/// <summary>The errors of the live just played (SLFaults): what was left out, and the text for a report.</summary>
+		private void ShowFaults()
+		{
+			string faults = last?.Faults;
+			if (faults == null) return;
+			launcher.Ask("演奏中出了错", "出错的音符已跳过，其他音符照常判定。把错误信息复制给开发者，有助于找到原因。", "复制错误信息", false,
+				() =>
+				{
+					GUIUtility.systemCopyBuffer = faults;
+					launcher.Status = "已复制错误信息";
+				}, "关闭");
 		}
 
 		private void OnDestroy()

@@ -126,23 +126,46 @@ namespace Sekai.Core.Live
 					return;
 				}
 				global::Sekai.SLPlayer.SLReplay.Frame(currentAudioLatencyMusicTimeMs - BootData.MusicData.Music.fillerSec, currentGameTime); // SekaiSL: 重放
-				this.liveLogic.OnUpdate(currentAudioLatencyMusicTimeMs - BootData.MusicData.Music.fillerSec, currentGameTime);
+				LogicUpdate(currentAudioLatencyMusicTimeMs - BootData.MusicData.Music.fillerSec, currentGameTime);
 				LiveLogic liveLogic = this.liveLogic;
 				if (liveLogic.Result == LiveResult.Failure && liveLogic.IsNotesAllFinished)
 				{
 					OnFinished();
 				}
-				global::Sekai.LiveBootDataBase bootData = BootData;
-				LiveLogic liveLogic2 = this.liveLogic;
-				if (bootData.IsAuto || global::Sekai.SLPlayer.SLLaunch.Perfect) // SekaiSL: 完美演奏 plays itself too
+				LogicInput();
+				liveViews.OnUpdate(currentAudioLatencyMusicTimeMs);
+			}
+		}
+
+		/// <summary>SekaiSL: an error in the live's logic does not stop the input and the picture of the frame (SLFaults).</summary>
+		private void LogicUpdate(float songTime, double clock)
+		{
+			try
+			{
+				liveLogic.OnUpdate(songTime, clock);
+			}
+			catch (global::System.Exception ex)
+			{
+				global::Sekai.SLPlayer.SLFaults.Report("演奏", ex, songTime);
+			}
+		}
+
+		private void LogicInput()
+		{
+			try
+			{
+				if (BootData.IsAuto || global::Sekai.SLPlayer.SLLaunch.Perfect) // SekaiSL: 完美演奏 plays itself too
 				{
-					liveLogic2.OnAutoInput();
+					liveLogic.OnAutoInput();
 				}
 				else
 				{
-					liveLogic2.OnInput();
+					liveLogic.OnInput();
 				}
-				liveViews.OnUpdate(currentAudioLatencyMusicTimeMs);
+			}
+			catch (global::System.Exception ex)
+			{
+				global::Sekai.SLPlayer.SLFaults.Report("触摸", ex, currentAudioLatencyMusicTimeMs - BootData.MusicData.Music.fillerSec);
 			}
 		}
 
@@ -158,14 +181,14 @@ namespace Sekai.Core.Live
 			bool more = global::Sekai.SLPlayer.SLReplay.Drive(currentAudioLatencyMusicTimeMs - BootData.MusicData.Music.fillerSec,
 				(song, clock) =>
 				{
-					logic.OnUpdate(song, clock);
+					LogicUpdate(song, clock);
 					if (logic.Result == LiveResult.Failure && logic.IsNotesAllFinished)
 					{
 						finished = true;
 						OnFinished();
 					}
 				},
-				logic.OnInput, logic.RefreshInput, () => finished || state != State.Playing);
+				LogicInput, logic.RefreshInput, () => finished || state != State.Playing);
 			if (!more)
 			{
 				return false;
@@ -276,6 +299,7 @@ namespace Sekai.Core.Live
 		{
 			global::Sekai.SLPlayer.SLTiming.Reset(); // SekaiSL: the retry starts the 统计 notes over
 			global::Sekai.SLPlayer.SLReplay.Restart(); // and the 重放 recording
+			global::Sekai.SLPlayer.SLFaults.Reset();
 			if (BootData.MusicData.IsTestPlay)
 			{
 				_isTestPlayFinishedCalled = false;
@@ -429,10 +453,21 @@ namespace Sekai.Core.Live
 			});
 		}
 
+		/// <summary>
+		/// SekaiSL: the game shows the result when the song ends, a few seconds after the last note of its own charts. A chart
+		/// of the library can stop minutes before its song does: then the live ends soon after the chart and the song fades out.
+		/// </summary>
+		private const float LongestChartOutro = 12f, ShortOutro = 5f;
+
 		private global::System.Collections.IEnumerator ResultAnim(float waitTime = 4f, float finishWaitSeconds = 2f)
 		{
 			liveViews.Result(GetLiveResultAnimationType());
-			yield return new global::UnityEngine.WaitForSeconds(waitTime);
+			bool cut = BootData.IsCustomMusicScore && waitTime > LongestChartOutro;
+			yield return new global::UnityEngine.WaitForSeconds(cut ? ShortOutro : waitTime);
+			if (cut)
+			{
+				global::CP.SingletonMonoBehaviour<global::Sekai.SoundManager>.Instance.StopIngameBGMWithFade(finishWaitSeconds);
+			}
 			liveViews.Finish(finishWaitSeconds);
 			yield return new global::UnityEngine.WaitForSeconds(finishWaitSeconds);
 			yield return null;

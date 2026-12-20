@@ -115,9 +115,16 @@ namespace Sekai.Live
 
 		public void OnUpdate(float time)
 		{
-			foreach (global::Sekai.BaseNoteView value in spawnNoteDict.Values)
+			foreach (global::System.Collections.Generic.KeyValuePair<INote, global::Sekai.BaseNoteView> pair in spawnNoteDict)
 			{
-				value.Move();
+				try
+				{
+					pair.Value.Move();
+				}
+				catch (global::System.Exception ex)
+				{
+					global::Sekai.SLPlayer.SLFaults.Report("音符画面", ex, time, pair.Key); // SekaiSL: the other notes still move
+				}
 			}
 			noteLineView.Excute(time);
 			guideLineView.Excute(time);
