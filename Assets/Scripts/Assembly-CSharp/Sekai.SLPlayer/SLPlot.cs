@@ -129,6 +129,43 @@ namespace Sekai.SLPlayer
 			}
 		}
 
+		/// <summary>A bar with round ends from x0 to x1 around y, <paramref name="thick"/> high.</summary>
+		public void Capsule(float x0, float x1, float y, float thick, Color c)
+		{
+			float r = thick * scale / 2f, a = x0 * scale + r;
+			Near(a, y * scale, Mathf.Max(a, x1 * scale - r), y * scale, r, c);
+		}
+
+		/// <summary>One straight stroke with round ends and smooth sides.</summary>
+		public void Stroke(float x0, float y0, float x1, float y1, float width, Color c)
+		{
+			Near(x0 * scale, y0 * scale, x1 * scale, y1 * scale, Mathf.Max(0.5f, width * scale / 2f), c);
+		}
+
+		/// <summary>Every pixel within <paramref name="r"/> of the line from a to b (texture pixels, y down), those at the edge by their share.</summary>
+		private void Near(float ax, float ay, float bx, float by, float r, Color c)
+		{
+			int x0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(ax, bx) - r - 1f)), x1 = Mathf.Min(w - 1, Mathf.CeilToInt(Mathf.Max(ax, bx) + r + 1f));
+			int y0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(ay, by) - r - 1f)), y1 = Mathf.Min(h - 1, Mathf.CeilToInt(Mathf.Max(ay, by) + r + 1f));
+			float dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+			Color32 c32 = c;
+			for (int y = y0; y <= y1; y++)
+			{
+				int row = (h - 1 - y) * w;
+				for (int x = x0; x <= x1; x++)
+				{
+					float qx = x + 0.5f - ax, qy = y + 0.5f - ay, t = len > 0f ? Mathf.Clamp01((qx * dx + qy * dy) / len) : 0f;
+					qx -= t * dx;
+					qy -= t * dy;
+					float cover = Mathf.Clamp01(r + 0.5f - Mathf.Sqrt(qx * qx + qy * qy));
+					if (cover <= 0f) continue;
+					Color32 k = c32;
+					k.a = (byte)(c32.a * cover);
+					Blend(row + x, k);
+				}
+			}
+		}
+
 		/// <summary>A straight line of the given width (GUI units).</summary>
 		public void Line(float x0, float y0, float x1, float y1, Color c, float width = 1.5f)
 		{

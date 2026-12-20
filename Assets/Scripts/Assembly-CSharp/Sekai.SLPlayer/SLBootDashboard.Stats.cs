@@ -24,33 +24,28 @@ namespace Sekai.SLPlayer
 
 		/// <summary>
 		/// The marks of the judgments (PERFECT, GREAT, GOOD, BAD, MISS) on a light and on a dark ground, here and on the share
-		/// card. PERFECT, nearly all of the notes, is a calm cyan; the others stand out against it, also for colour-blind eyes.
+		/// card: PERFECT, nearly all of the notes, in the offset charts' one pale violet; the others in the game's own colours,
+		/// deeper on the light ground.
 		/// </summary>
-		private static readonly Color[] MarksLight = { G.Hex(0x1BA3C6), G.Hex(0xEE4F8B), G.Hex(0xE9A100), G.Hex(0x7C6FD6), G.Hex(0xE0344E) };
-		private static readonly Color[] MarksDark = { G.Hex(0x4CC3E0), G.Hex(0xFF7FB0), G.Hex(0xFFC857), G.Hex(0xA98BF5), G.Hex(0xFF6B78) };
+		private static readonly Color[] MarksLight = { G.Hex(0xAFB5F3), G.Hex(0xCF7BE6), G.Hex(0x3FA9E6), G.Hex(0x34BE88), G.Hex(0x8D8BA3) };
+		private static readonly Color[] MarksDark = { G.Hex(0x9BA2EE), G.Hex(0xEE99FF), G.Hex(0x77CCFF), G.Hex(0x77FFBB), G.Hex(0xC9C8DA) };
 
-		private static readonly Color FastLight = G.Hex(0x2E93DE), FastDark = G.Hex(0x5AB2F2);
-		private static readonly Color LateLight = G.Hex(0xEE7B33), LateDark = G.Hex(0xF7955C);
-		private static readonly Color JustLight = G.Hex(0xA3A1BD), JustDark = G.Hex(0x8F8DAE);
+		/// <summary>The same violet for thin strokes (the mean along the song): deeper on the light ground, paler on the dark one.</summary>
+		private static readonly Color StrokeLight = G.Hex(0x7F87E2), StrokeDark = G.Hex(0xC5CAFC);
 
 		/// <summary>Leaving the app or losing the focus mid-live (not a judgment colour: amber, not the LATE orange).</summary>
 		private static readonly Color InterruptColor = new Color32(0xF2, 0xC9, 0x4C, 0xFF);
 
 		private static bool DarkGround => G.Night || G.OnSlate;
-		private static Color FastMark => DarkGround ? FastDark : FastLight;
-		private static Color LateMark => DarkGround ? LateDark : LateLight;
-		private static Color JustMark => DarkGround ? JustDark : JustLight;
+		private static Color StrokeMark => DarkGround ? StrokeDark : StrokeLight;
 		private static Color InterruptMark => Legible(InterruptColor, 3f);
 		private static Color JudgeMark(int i) => (DarkGround ? MarksDark : MarksLight)[i];
 
 		/// <summary>The PERFECT window in a chart: the one lighter field on the chart's card.</summary>
 		private static Color WindowField => DarkGround ? new Color(1f, 1f, 1f, 0.055f) : G.PanelColor;
 
-		/// <summary>The P95 区间 along the song behind the dots: the PERFECT cyan under dots coloured by judgment, else neutral.</summary>
-		private static Color BandColor(bool judged, float k = 1f) => judged ? G.Alpha(JudgeMark(0), (DarkGround ? 0.15f : 0.13f) * k) : G.Alpha(G.TextColor, (DarkGround ? 0.09f : 0.08f) * k);
-
-		/// <summary>What lies outside the P95 区间 is this much of its colour.</summary>
-		private const float Outside = 0.36f;
+		/// <summary>The P95 区间 along the song, behind the dots.</summary>
+		private static Color BandColor(bool dark, float k = 1f) => G.Alpha((dark ? MarksDark : MarksLight)[0], (dark ? 0.13f : 0.17f) * k);
 
 		/// <summary>
 		/// A faint rule over a chart: white on slate; on the panel the text colour, about twice as strong (a wash of navy on
@@ -73,31 +68,6 @@ namespace Sekai.SLPlayer
 		private readonly SLPlot songPlot = new SLPlot();
 		private readonly SLPlot ratePlot = new SLPlot();
 		private readonly SLPlot densPlot = new SLPlot();
-
-		private const string PrefOffsetCurves = "SL_OFFSET_CURVES";
-		private static int offsetCurves = -1;
-
-		/// <summary>
-		/// The offset charts' style: 曲线 (unless turned off) stands the spread upright on
-		/// the time chart's offset axis, the notes coloured by judgment; 柱状 is the histogram over the time chart. Both show
-		/// the P95 区间.
-		/// </summary>
-		public static bool OffsetCurves
-		{
-			get
-			{
-				if (offsetCurves < 0) offsetCurves = PlayerPrefs.GetInt(PrefOffsetCurves, 1);
-				return offsetCurves != 0;
-			}
-			set
-			{
-				offsetCurves = value ? 1 : 0;
-				PlayerPrefs.SetInt(PrefOffsetCurves, offsetCurves);
-				PlayerPrefs.Save();
-			}
-		}
-
-		private static readonly string[] OffsetStyles = { "柱状", "曲线" };
 
 		/// <summary>What the charts of the shown page are drawn from, worked out again when the page or the plays change.</summary>
 		private sealed class StatsData
@@ -171,8 +141,9 @@ namespace Sekai.SLPlayer
 		}
 
 		/// <summary>
-		/// The offsets along the song through a sliding Gaussian window (σ 1.5 s, widened up to about 6 s where there are few
-		/// notes): the mean and the band holding 95% of the notes (mean ± 1.96 sd) at every step, so line and band run smooth.
+		/// The offsets along the song through a sliding Gaussian window (σ 1/40 of the song, 1.5–4 s, widened little by little
+		/// where there are few notes): the mean and the band holding 95% of the notes (mean ± 1.96 sd) at every step, so line
+		/// and band run smooth.
 		/// </summary>
 		private static void Smooth(StatsData d)
 		{
@@ -189,6 +160,8 @@ namespace Sekai.SLPlayer
 			pts.Sort((a, b) => a.t.CompareTo(b.t));
 			float[] ts = pts.Select(x => x.t).ToArray();
 			int n = Mathf.Clamp(Mathf.CeilToInt(end / 0.1f) + 1, 50, 1500);
+			float narrow = Mathf.Clamp(end / 40f, 1.5f, 4f);
+			const double enough = 16;
 			d.End = end;
 			d.Step = end / (n - 1);
 			d.Mean = new float[n];
@@ -197,13 +170,12 @@ namespace Sekai.SLPlayer
 			d.Weight = new float[n];
 			for (int k = 0; k < n; k++)
 			{
-				float x = k * d.Step, sigma = 1.5f;
-				double sw = 0, sw2 = 0, swo = 0, swoo = 0;
-				for (int attempt = 0; attempt < 4; attempt++)
+				float x = k * d.Step, sigma = narrow, tried = 0f;
+				double sw = 0, sw2 = 0, swo = 0, swoo = 0, had = 0;
+				void Weigh()
 				{
 					sw = sw2 = swo = swoo = 0;
-					int i = LowerBound(ts, x - 3f * sigma);
-					for (; i < ts.Length && ts[i] <= x + 3f * sigma; i++)
+					for (int i = LowerBound(ts, x - 3f * sigma); i < ts.Length && ts[i] <= x + 3f * sigma; i++)
 					{
 						double u = (ts[i] - x) / sigma, w = Math.Exp(-0.5 * u * u), o = pts[i].o;
 						sw += w;
@@ -211,8 +183,24 @@ namespace Sekai.SLPlayer
 						swo += w * o;
 						swoo += w * o * o;
 					}
-					if (sw2 > 0 && sw * sw / sw2 >= 8) break;
-					sigma *= 1.6f;
+				}
+				for (int attempt = 0; attempt < 16; attempt++)
+				{
+					Weigh();
+					double many = sw2 > 0 ? sw * sw / sw2 : 0;
+					if (many >= enough)
+					{
+						// As wide as just needed, not a whole step more: the width must not jump from one place to the next.
+						if (tried > 0f && many > had)
+						{
+							sigma = Mathf.Lerp(tried, sigma, (float)((enough - had) / (many - had)));
+							Weigh();
+						}
+						break;
+					}
+					tried = sigma;
+					had = many;
+					sigma *= 1.1f;
 				}
 				if (sw <= 0) continue;
 				double mean = swo / sw, neff = sw2 > 0 ? sw * sw / sw2 : 0;
@@ -499,16 +487,7 @@ namespace Sekai.SLPlayer
 					caption = $"{Clock(songView0, songView1 - songView0)}–{Clock(songView1, songView1 - songView0)} 的 {offsets.Count} 个音符" + (sum.N > 0 ? " · " + SLTiming.Lean(sum.Mean) : string.Empty) + (sum.HasP95 ? " · P95 " + SLTiming.Span(sum.Lo, sum.Hi) : string.Empty);
 				}
 			}
-			bool curves = entry != null && OffsetCurves;
-			bool tools = entry != null || windowed;
-			Rect head = col.Take(tools ? toolHeight : 24f, 6f);
-			if (entry != null)
-			{
-				float sw = Mathf.Min(120f, head.width * 0.35f);
-				int style = G.Segmented(new Rect(head.xMax - sw, head.y, sw, head.height), OffsetStyles, curves ? 1 : 0, 12);
-				if (style >= 0) OffsetCurves = style == 1;
-				head.width -= sw + 8f;
-			}
+			Rect head = col.Take(entry != null ? toolHeight : 24f, 6f);
 			if (windowed)
 			{
 				float bw = G.ButtonWidth("看全曲", ReSekaiIcon.Fit, 12, head.height);
@@ -517,37 +496,28 @@ namespace Sekai.SLPlayer
 			}
 			Heading(new Rect(head.x, head.y + (head.height - 24f) / 2f, head.width, 24f), "偏差分布", caption);
 			int misses = windowed ? WindowMisses(d, songView0, songView1) : d.Misses;
-			if (curves)
+			if (entry != null)
 			{
-				var marks = new List<Swatch> { Swatch.Dot(JudgeMark(0), "PERFECT"), Swatch.Dot(JudgeMark(1), "GREAT"), Swatch.Dot(JudgeMark(2), "GOOD"),
-					Swatch.Dot(JudgeMark(3), "BAD"), Swatch.Box(G.CutColor, "MISS"), Swatch.Rule(G.TextColor, "平均"), Swatch.Box(BandColor(true, 2.6f), "P95 区间") };
+				var marks = new List<Swatch>();
+				for (int i = 0; i < 4; i++) marks.Add(Swatch.Dot(JudgeMark(i), JudgeNames[i]));
+				marks.Add(Swatch.Cross(JudgeMark(4), JudgeNames[4]));
+				marks.Add(Swatch.Rule(StrokeMark, "平均"));
+				marks.Add(Swatch.Box(BandColor(DarkGround, 2.6f), "P95 区间"));
 				EventSwatches(marks, d);
 				Legend(ref col, marks.ToArray());
-				DrawOffsetCurves(col.Take(240f, 8f), d, range, histKey, offsets, sum, misses, windowed);
+				DrawOffsets(col.Take(240f, 8f), d, range, histKey, offsets, sum, misses, windowed);
 				DrawScrubber(col.Take(32f, 18f), d);
 			}
 			else
 			{
-				Legend(ref col, Swatch.Box(FastMark, "按早"), Swatch.Box(LateMark, "按晚"), Swatch.Box(JustMark, "正好"),
-					Swatch.Rule(G.TextColor, "平均"), Swatch.Dash(G.TextColor, "P95 区间"));
+				Legend(ref col, Swatch.Box(JudgeMark(0), "音符"), Swatch.Rule(G.TextColor, "平均"), Swatch.Dash(G.TextColor, "P95 区间"));
 				DrawHistogram(col.Take(150f, 18f), histKey, offsets, sum, range, misses);
-			}
-
-			if (entry != null && !curves)
-			{
-				Heading(col.Take(24f, 6f), "偏差在歌曲中的分布", Application.isMobilePlatform ? "双指缩放" : "Ctrl + 滚轮缩放");
-				var swatches = new List<Swatch> { Swatch.Dot(FastMark, "按早"), Swatch.Dot(LateMark, "按晚"), Swatch.Rule(G.TextColor, "平均"),
-					Swatch.Box(BandColor(false, 2.6f), "P95 区间"), Swatch.Box(G.CutColor, "MISS") };
-				EventSwatches(swatches, d);
-				Legend(ref col, swatches.ToArray());
-				DrawSongTime(ChartCard(col.Take(190f, 8f)), d, range, false);
-				DrawScrubber(col.Take(32f, 18f), d);
 			}
 
 			if (d.Trend.Count > 1)
 			{
 				Heading(col.Take(24f, 6f), "每次演奏的平均偏差", "左旧右新");
-				Legend(ref col, Swatch.Dot(FastMark, "平均偏早"), Swatch.Dot(LateMark, "平均偏晚"), Swatch.Rule(G.TextDim, "95% 置信区间"));
+				Legend(ref col, Swatch.Dot(StrokeMark, "平均偏差"), Swatch.Rule(G.TextDim, "95% 置信区间"));
 				DrawTrend(col.Take(130f, 18f), d);
 			}
 		}
@@ -605,25 +575,20 @@ namespace Sekai.SLPlayer
 		private static readonly string[] WindowNames = { "PERFECT", "GREAT", "GOOD", "BAD" };
 
 		/// <summary>
-		/// The judgment windows across an offset axis: PERFECT as the lighter field, the others by a hairline at their ends.
-		/// <paramref name="at"/> maps ms to the plot's coordinate; <paramref name="horizontal"/> for a vertical axis.
+		/// The judgment windows across a horizontal offset axis: PERFECT as the lighter field, the others by a hairline at
+		/// their ends. <paramref name="at"/> maps ms to the plot's coordinate.
 		/// </summary>
-		private static void DrawWindows(SLPlot plot, Func<float, float> at, float lo, float hi, float extent, bool horizontal)
+		private static void DrawWindows(SLPlot plot, Func<float, float> at, float lo, float hi, float extent)
 		{
 			float[] w = TapWindowsMs();
 			if (w == null) return;
-			void Part(float a, float b, Color c)
-			{
-				if (horizontal) plot.Box(0f, a, extent, b, c);
-				else plot.Box(a, 0f, b, extent, c);
-			}
-			Part(at(Mathf.Max(lo, -w[1])), at(Mathf.Min(hi, w[0])), WindowField);
+			plot.Box(at(Mathf.Max(lo, -w[1])), 0f, at(Mathf.Min(hi, w[0])), extent, WindowField);
 			float thin = 0.5f / plot.Scale;
 			for (int k = 1; k < 4; k++)
 			{
 				foreach (float edge in new[] { w[k * 2], -w[k * 2 + 1] })
 				{
-					if (edge > lo && edge < hi) Part(at(edge) - thin, at(edge) + thin, G.Hairline);
+					if (edge > lo && edge < hi) plot.Box(at(edge) - thin, 0f, at(edge) + thin, extent, G.Hairline);
 				}
 			}
 		}
@@ -643,13 +608,6 @@ namespace Sekai.SLPlayer
 					G.Text(new Rect(x0, plot.y + 2f, x1 - x0, 14f), WindowNames[k], 10, G.TextFaint, false, TextAnchor.MiddleCenter);
 				}
 			}
-		}
-
-		private static Color OffsetColor(float ms, float alpha = 1f)
-		{
-			Color c = ms > SLTiming.JustHalfMs ? FastMark : ms < -SLTiming.JustHalfMs ? LateMark : JustMark;
-			c.a = alpha;
-			return c;
 		}
 
 		/// <summary>The card a chart sits on; returns the plot area inside its axis labels.</summary>
@@ -806,13 +764,13 @@ namespace Sekai.SLPlayer
 				float W = plot.width, H = plot.height;
 				Func<float, float> X = ms => (ms + range) / (range * 2f) * W;
 				SLTiming.Summary s = sum;
-				DrawWindows(histPlot, X, -range, range, H, false);
+				DrawWindows(histPlot, X, -range, range, H);
 				float bw = W / bins;
 				for (int i = 0; i < bins; i++)
 				{
 					if (counts[i] == 0) continue;
-					float x0 = i * bw, h = Mathf.Max(1f, (H - HistTop) * counts[i] / max), ms = -range + (i + 0.5f) * binMs;
-					histPlot.Box(x0 + (bw > 4f ? 0.5f : 0f), H - h, x0 + bw - (bw > 4f ? 0.5f : 0f), H, OffsetColor(ms, s.HasP95 && (ms < s.Lo || ms > s.Hi) ? Outside : 1f));
+					float x0 = i * bw, h = Mathf.Max(1f, (H - HistTop) * counts[i] / max);
+					histPlot.Box(x0 + (bw > 4f ? 0.5f : 0f), H - h, x0 + bw - (bw > 4f ? 0.5f : 0f), H, JudgeMark(0));
 				}
 				histPlot.Box(0f, H - 0.5f, W, H, Wash(0.25f));
 				if (s.HasP95)
@@ -836,7 +794,7 @@ namespace Sekai.SLPlayer
 			if (misses > 0)
 			{
 				float h = Mathf.Max(2f, (missBox.height - HistTop) * misses / max);
-				G.Fill(new Rect(missBox.x, missBox.yMax - h, missBox.width, h), G.CutColor);
+				G.Fill(new Rect(missBox.x, missBox.yMax - h, missBox.width, h), JudgeMark(4));
 				G.Text(new Rect(missBox.x - 12f, missBox.yMax + 2f, missBox.width + 24f, 14f), "MISS", 10, G.TextFaint, false, TextAnchor.UpperCenter, false, ReSekaiFont.Mono);
 				G.Text(new Rect(missBox.x - 12f, missBox.yMax - h - 16f, missBox.width + 24f, 14f), misses.ToString(), 11, G.TextColor, false, TextAnchor.LowerCenter, false, ReSekaiFont.Mono);
 			}
@@ -930,8 +888,8 @@ namespace Sekai.SLPlayer
 			SetSongView(d, pinchSpan * pinchDist / dist, pinchTime, mid);
 		}
 
-		/// <summary>The time chart in <paramref name="plot"/>; <paramref name="judged"/> for the 曲线 style (see <see cref="PaintSong"/>).</summary>
-		private void DrawSongTime(Rect plot, StatsData d, float range, bool judged)
+		/// <summary>The time chart in <paramref name="plot"/> (see <see cref="PaintSong"/>).</summary>
+		private void DrawSongTime(Rect plot, StatsData d, float range)
 		{
 			SongView(d);
 			SongZoomInput(plot, d);
@@ -941,9 +899,9 @@ namespace Sekai.SLPlayer
 				float s = songView1 - songView0;
 				SetSongView(d, s, songView0 - step * s, 0f);
 			});
-			if (songPlot.Begin(plot, $"{d.Key}|{range}|{v0:0.000}|{v1:0.000}|{judged}"))
+			if (songPlot.Begin(plot, $"{d.Key}|{range}|{v0:0.000}|{v1:0.000}|{TapWindowsMs() != null}"))
 			{
-				PaintSong(songPlot, d, v0, v1, plot.width, plot.height, range, judged, span < 20f ? 2.4f : 1.6f, 2f / Mathf.Max(0.5f, songPlot.Scale));
+				PaintSong(songPlot, d, v0, v1, plot.width, plot.height, range, d.Offsets.Count * span / d.End > 650f ? 1.6f : span < 20f ? 2.4f : 2f);
 				songPlot.Apply();
 			}
 			songPlot.Draw(plot);
@@ -956,7 +914,6 @@ namespace Sekai.SLPlayer
 				float tw = G.Measure(name, 10) + 6f;
 				G.Text(new Rect(Mathf.Clamp(x + 3f, plot.x, plot.xMax - tw), plot.yMax - 22f, tw, 14f), name, 10, kind == SLTiming.Pause ? G.TextDim : Legible(InterruptColor, 4.5f));
 			}
-			if (!judged) OffsetAxis(plot, range);
 			XLabel(plot, plot.x, Clock(v0, span), TextAnchor.UpperLeft);
 			XLabel(plot, plot.center.x, Clock(v0 + span / 2f, span), TextAnchor.UpperCenter);
 			XLabel(plot, plot.xMax, Clock(v1, span), TextAnchor.UpperRight);
@@ -966,9 +923,7 @@ namespace Sekai.SLPlayer
 				var v = SmoothAt(d, sec);
 				DrawReadout(plot, at.Value, v.weight < 2f
 					? $"{Clock(sec, span)} · 附近没有按下的音符"
-					: judged
-						? $"{Clock(sec, span)} · 平均 {SLTiming.Lean(v.mean)} · P95 {SLTiming.Span(v.lo, v.hi)}"
-						: $"{Clock(sec, span)} · 平均 {SLTiming.Lean(v.mean)} · P95 {SLTiming.Span(v.lo, v.hi)} · 约 {v.weight:0} 个音符");
+					: $"{Clock(sec, span)} · 平均 {SLTiming.Lean(v.mean)} · P95 {SLTiming.Span(v.lo, v.hi)}");
 			}
 		}
 
@@ -985,132 +940,130 @@ namespace Sekai.SLPlayer
 		private static float OffsetY(float ms, float range, float H) => (1f - (Mathf.Clamp(ms, -range, range) + range) / (range * 2f)) * (H - 8f);
 
 		/// <summary>
-		/// The time chart's marks between two song times: the judgment windows, the interruptions, the smoothed band and mean,
-		/// a dot per pressed note and a tick at the bottom per miss. <paramref name="judged"/>: the dots in their judgment's
-		/// colour (the PERFECTs faint, the others over them); else FAST / LATE dots.
+		/// The time chart's marks between two song times: the PERFECT window, the interruptions, the notes with their band and
+		/// mean (<see cref="PaintNotes"/>), a cross at the bottom per miss.
 		/// </summary>
-		private static void PaintSong(SLPlot p, StatsData d, float v0, float v1, float W, float H, float range, bool judged, float dot, float line)
+		private static void PaintSong(SLPlot p, StatsData d, float v0, float v1, float W, float H, float range, float dot)
 		{
 			float span = Mathf.Max(0.001f, v1 - v0);
-			Func<float, float> X = sec => (sec - v0) / span * W;
-			Func<float, float> Y = ms => OffsetY(ms, range, H);
-			DrawWindows(p, Y, -range, range, W, true);
+			float Y(float ms) => OffsetY(ms, range, H);
+			PaintAxis(p, Y, range, W);
 			// Interruptions: the player's pauses faint, leaving the app (or losing the focus) in amber.
 			foreach ((float t, int kind) in d.Events)
 			{
 				if (t < v0 || t > v1) continue;
-				float x = X(t);
+				float x = (t - v0) / span * W;
 				if (kind == SLTiming.Pause) p.Dashed(x, 0f, x, H, Wash(0.45f));
 				else p.Box(x - 1f, 0f, x + 1f, H, InterruptMark);
 			}
-			// The band and the mean, one sample per column of pixels.
-			int cols = Mathf.Max(2, p.Pixels);
-			var means = new float[cols];
-			var weights = new float[cols];
-			Color band = BandColor(judged);
+			PaintNotes(p, d, v0, v1, 0f, W, Y, DarkGround, dot, 1.5f, H - 4f);
+		}
+
+		/// <summary>The PERFECT window (a tap's) as a faint field and the zero line over the whole width.</summary>
+		private static void PaintAxis(SLPlot p, Func<float, float> Y, float range, float W)
+		{
+			if (PerfectWindowMs(out float before, out float after)) p.Box(0f, Y(Mathf.Min(range, before)), W, Y(Mathf.Max(-range, -after)), G.Alpha(JudgeMark(0), 0.07f));
+			p.Box(0f, Y(0f) - 0.5f, W, Y(0f) + 0.5f, Wash(0.12f));
+		}
+
+		/// <summary>
+		/// The notes between two song times, from <paramref name="left"/> to <paramref name="right"/>: the band that holds 95%
+		/// of them, a dot per pressed note in its judgment's colour (the PERFECTs first, so that a worse one is never hidden),
+		/// a cross at <paramref name="missY"/> per miss, and over them the mean as a line. Also the share card's.
+		/// </summary>
+		private static void PaintNotes(SLPlot p, StatsData d, float v0, float v1, float left, float right, Func<float, float> Y, bool dark, float dot, float stroke, float missY)
+		{
+			float span = Mathf.Max(0.001f, v1 - v0), width = right - left;
+			Color[] marks = dark ? MarksDark : MarksLight;
+			Color band = BandColor(dark), line = dark ? StrokeDark : StrokeLight;
+			int c0 = Mathf.Max(0, Mathf.RoundToInt(left * p.Scale)), c1 = Mathf.Min(p.Pixels, Mathf.RoundToInt(right * p.Scale)), cols = Mathf.Max(0, c1 - c0);
+			var mean = new float[cols];
 			for (int c = 0; c < cols; c++)
 			{
 				var v = SmoothAt(d, v0 + (c + 0.5f) / cols * span);
-				means[c] = v.mean;
-				weights[c] = v.weight;
-				if (v.weight < 3f) continue;
-				p.Column(c, Y(v.hi), Y(v.lo), band);
+				mean[c] = v.weight >= 2f ? Y(v.mean) : float.NaN;
+				if (v.weight >= 3f) p.Column(c0 + c, Y(v.hi), Y(v.lo), band);
 			}
-			p.Box(0f, Y(0f) - 0.5f, W, Y(0f) + 0.5f, Wash(0.25f));
-			Color perfect = G.Alpha(JudgeMark(0), 0.55f);
-			// A ring under the other judgments' dots, of the ground they lie on.
-			Color halo = G.Alpha(G.PanelColor, 0.9f);
-			for (int pass = judged ? 0 : 1; pass < 2; pass++)
+			for (int pass = 0; pass < 2; pass++)
 			{
 				foreach (SLTiming.Data t in d.Notes)
 				{
 					for (int i = 0; i < t.Count; i++)
 					{
 						float sec = t.T[i] / 1000f;
-						if (sec < v0 - 1f || sec > v1 + 1f) continue;
-						// The earliest are kept whole under the top edge.
-						float x = X(sec), y = Mathf.Max(Y(t.O[i]), dot * 1.4f + 1f);
+						if (sec < v0 - 1f || sec > v1 + 1f || (t.R[i] >= 4) != (pass == 0)) continue;
+						float x = left + (sec - v0) / span * width;
 						if (t.O[i] == SLTiming.None)
 						{
-							if (pass == 1 && t.R[i] == 0) p.Box(x - 0.75f, H - 6f, x + 0.75f, H, G.CutColor);
+							if (t.R[i] != 0 || x < left - dot || x > right + dot) continue;
+							float k = dot * 1.1f;
+							p.Stroke(x - k, missY - k, x + k, missY + k, dot * 0.6f, marks[4]);
+							p.Stroke(x - k, missY + k, x + k, missY - k, dot * 0.6f, marks[4]);
 							continue;
 						}
-						if (!judged)
-						{
-							p.Dot(x, y, dot, OffsetColor(t.O[i], 0.55f));
-						}
-						else if (t.R[i] >= 4)
-						{
-							if (pass == 0) p.Dot(x, y, dot, perfect);
-						}
-						else if (pass == 1)
-						{
-							p.Dot(x, y, dot * 1.4f + 1f, halo);
-							p.Dot(x, y, dot * 1.4f, JudgeMark(Mathf.Clamp(4 - t.R[i], 0, 4)));
-						}
+						// The earliest are kept whole under the top edge.
+						float r = pass == 0 ? dot : dot * 1.27f;
+						p.Dot(x, Mathf.Max(Y(t.O[i]), r + 1f), r, marks[4 - Mathf.Min(4, (int)t.R[i])]);
 					}
 				}
 			}
-			int last = -1;
-			for (int c = 0; c < cols; c += 2)
+			// The line column by column, as tall as its slope asks, so that its sides are smooth.
+			for (int c = 0; c < cols; c++)
 			{
-				if (weights[c] < 2f)
-				{
-					last = -1;
-					continue;
-				}
-				if (last >= 0) p.Line((last + 0.5f) * W / cols, Y(means[last]), (c + 0.5f) * W / cols, Y(means[c]), G.TextColor, line);
-				last = c;
+				if (float.IsNaN(mean[c])) continue;
+				float a = mean[Mathf.Max(0, c - 1)], b = mean[Mathf.Min(cols - 1, c + 1)];
+				float slope = float.IsNaN(a) || float.IsNaN(b) ? 0f : (b - a) * p.Scale / 2f, half = stroke / 2f * Mathf.Sqrt(1f + slope * slope);
+				p.Column(c0 + c, mean[c] - half, mean[c] + half, line);
 			}
 		}
 
 		/// <summary>
-		/// The 曲线 style: the time chart, and the spread stood upright at its right on the same offset axis (the notes in view,
-		/// and the whole song as a grey line when zoomed in).
+		/// The offset chart of a song's page: the notes along the song, and at the right on the same axis how many were how
+		/// early or late (the notes in view; the whole song as a grey line when zoomed in), with the ends of the P95 区间 named.
 		/// </summary>
-		private void DrawOffsetCurves(Rect r, StatsData d, float range, string key, List<int> offsets, SLTiming.Summary sum, int misses, bool windowed)
+		private void DrawOffsets(Rect r, StatsData d, float range, string key, List<int> offsets, SLTiming.Summary sum, int misses, bool windowed)
 		{
 			Rect plot = ChartCard(r);
-			float dw = Mathf.Clamp(plot.width * 0.2f, 72f, 200f);
-			Rect song = new Rect(plot.x, plot.y, plot.width - dw - 12f, plot.height);
-			Rect dens = new Rect(plot.xMax - dw, plot.y, dw, plot.height);
+			const float names = 42f, gap = 14f;
+			float dw = Mathf.Clamp(plot.width * 0.15f, 48f, 130f), dh = plot.height - 8f;
+			Rect song = new Rect(plot.x, plot.y, plot.width - names - dw - gap, plot.height);
+			Rect dens = new Rect(song.xMax + gap, plot.y, dw, plot.height);
 			float? at = ChartPointer(dens, "dens", 0x5E06, null, true);
 			if (densPlot.Begin(dens, $"{key}|{range}|{windowed}|{TapWindowsMs() != null}"))
 			{
-				DrawWindows(densPlot, v => OffsetY(v, range, dens.height), -range, range, dens.width, true);
-				float y0 = OffsetY(0f, range, dens.height);
-				densPlot.Box(0f, y0 - 0.5f, dens.width, y0 + 0.5f, Wash(0.25f));
-				PaintSpread(densPlot, 0f, dens.width, dens.width - 6f, dens.height - 8f, range, offsets, windowed ? d.Offsets : null, sum, d.Sum, JudgeMark(0), DarkGround ? G.PanelColor : Color.white, G.TextColor, G.TextFaint, 1f);
+				float Y(float ms) => OffsetY(ms, range, dens.height);
+				PaintAxis(densPlot, Y, range, dens.width);
+				PaintBars(densPlot, 0f, dens.width, Y, range, offsets, windowed ? d.Offsets : null, sum, d.Sum, JudgeMark(0), StrokeMark, G.TextFaint, 1.1f);
 				densPlot.Apply();
 			}
 			densPlot.Draw(dens);
-			DrawSongTime(song, d, range, true);
+			DrawSongTime(song, d, range);
 			if (Event.current.type != EventType.Repaint) return;
 			OffsetAxis(song, range);
-			P95Labels(new Rect(dens.x, dens.y, dens.width - 2f, dens.height - 8f), range, sum, string.Empty, (box, end) => G.Text(box, end, 11, G.TextColor, false, TextAnchor.MiddleRight), 18f);
-			if (misses > 0) G.Text(new Rect(dens.x, dens.yMax + 3f, dens.width, 16f), "MISS " + misses, 12, Legible(G.CutColor, 4.5f), false, TextAnchor.UpperRight);
+			P95Names(dens.y, dh, range, sum, 18f, 8f, (y, text, end) => G.Text(new Rect(dens.xMax + 6f, y - 9f, names, 18f), text, 11, end ? G.TextColor : G.TextDim));
+			if (misses > 0) G.Text(new Rect(dens.x, dens.yMax + 3f, dw + names, 16f), "MISS " + misses, 12, G.TextDim, false, TextAnchor.UpperLeft);
 			if (!at.HasValue || offsets.Count == 0) return;
 			// The 2 ms under the pointer.
-			float ms = range - at.Value * dens.height / (dens.height - 8f) * range * 2f;
-			int lo = Mathf.FloorToInt(ms / 2f) * 2, hi = lo + 2, n = offsets.Count(o => o >= lo && o < hi);
+			float ms0 = range - at.Value * dens.height / dh * range * 2f;
+			int lo = Mathf.FloorToInt(ms0 / 2f) * 2, hi = lo + 2, n = offsets.Count(o => o >= lo && o < hi);
 			string side = hi <= 0 ? "晚" : lo >= 0 ? "早" : "约";
-			string text = $"{side} {Mathf.Min(Mathf.Abs(lo), Mathf.Abs(hi))}–{Mathf.Max(Mathf.Abs(lo), Mathf.Abs(hi))} ms：{n} 个（{(float)n / offsets.Count:P1}）";
-			float y = dens.y + OffsetY(Mathf.Clamp(lo + 1, -range, range), range, dens.height);
-			G.Fill(new Rect(dens.x, y - 0.5f, dens.width, 1f), Wash(0.3f));
-			float w = G.Measure(text, 12) + 18f;
-			ReadoutBox(new Rect(dens.xMax - w, y > dens.center.y ? y - 28f : y + 6f, w, 22f), text);
+			string words = $"{side} {Mathf.Min(Mathf.Abs(lo), Mathf.Abs(hi))}–{Mathf.Max(Mathf.Abs(lo), Mathf.Abs(hi))} ms：{n} 个（{(float)n / offsets.Count:P1}）";
+			float at0 = dens.y + OffsetY(Mathf.Clamp(lo + 1, -range, range), range, dens.height);
+			G.Fill(new Rect(dens.x, at0 - 0.5f, dens.width, 1f), Wash(0.3f));
+			float w = G.Measure(words, 12) + 18f;
+			ReadoutBox(new Rect(plot.xMax - w, at0 > dens.center.y ? at0 - 28f : at0 + 6f, w, 22f), words);
 		}
 
 		/// <summary>
-		/// How dense the offsets lie on a 1 ms grid from −range to range: each note a small bell, as wide as suits their number
-		/// and spread (Silverman's rule), so that chance and the frame times of the presses leave no teeth.
+		/// How dense the offsets lie on a 1 ms grid from −range to range: each note a small bell, about half the spread wide, so
+		/// that neither chance nor the frame times of the presses (rows 16.7 ms apart at 60 fps) leave teeth.
 		/// </summary>
 		private static float[] Density(List<int> offsets, float range, float sd)
 		{
 			int R = Mathf.RoundToInt(range);
 			var o = new float[R * 2 + 1];
 			if (offsets.Count == 0) return o;
-			float bell = Mathf.Max(2.5f, 0.95f * sd * Mathf.Pow(offsets.Count, -0.2f)), each = 1f / (offsets.Count * bell);
+			float bell = Mathf.Max(4f, 0.46f * sd), each = 1f / (offsets.Count * bell);
 			int reach = Mathf.CeilToInt(bell * 3f);
 			foreach (int x in offsets)
 			{
@@ -1128,48 +1081,60 @@ namespace Sekai.SLPlayer
 		}
 
 		/// <summary>
-		/// The spread stood upright (early at the top, range to −range over <paramref name="H"/>), growing right from
-		/// <paramref name="left"/> by at most <paramref name="reach"/>: full in colour inside the P95 区间 and pale outside it,
-		/// dashed rules at its ends as far as <paramref name="right"/>, the mean cut out of it. With <paramref name="all"/> the
-		/// whole song's spread as a grey line over it. Also the share card's.
+		/// How many notes were how early or late, as thin bars of one colour that grow right from <paramref name="left"/> by
+		/// <paramref name="reach"/> at most, one of them on the zero line; dashed rules at the ends of the P95 区间. With
+		/// <paramref name="all"/> the whole song's spread as a line over them. <paramref name="u"/> scales bars and rules. Also
+		/// the share card's.
 		/// </summary>
-		private static void PaintSpread(SLPlot p, float left, float right, float reach, float H, float range, List<int> shown, List<int> all, SLTiming.Summary s, SLTiming.Summary whole, Color color, Color ground, Color ink, Color line, float thick)
+		private static void PaintBars(SLPlot p, float left, float reach, Func<float, float> Y, float range, List<int> shown, List<int> all, SLTiming.Summary s, SLTiming.Summary whole, Color color, Color stroke, Color line, float u)
 		{
 			if (s.N == 0) return;
-			float Y(float ms) => (1f - (Mathf.Clamp(ms, -range, range) + range) / (range * 2f)) * H;
 			float[] a = Density(shown, range, s.Sd), b = all != null ? Density(all, range, whole.Sd) : null;
-			float peak = Mathf.Max(1e-6f, Mathf.Max(a.Max(), b?.Max() ?? 0f)), px = -1f, py = 0f;
-			Color full = G.Alpha(color, 0.88f), pale = G.Alpha(color, 0.88f * Outside);
-			for (int k = 0; k < p.Rows; k++)
+			float peak = Mathf.Max(1e-6f, Mathf.Max(a.Max(), b?.Max() ?? 0f)), zero = Y(0f), unit = zero - Y(1f);
+			// Whole pixels from bar to bar and for a bar, so that all look alike.
+			int pitch = Mathf.Max(3, Mathf.RoundToInt(5f * u * p.Scale)), thick = Mathf.Max(2, Mathf.RoundToInt(3f * u * p.Scale));
+			float centre = Mathf.Round(zero * p.Scale - thick / 2f) + thick / 2f, high = thick / p.Scale;
+			int reachBars = Mathf.CeilToInt(range * unit * p.Scale / pitch);
+			for (int k = -reachBars; k <= reachBars; k++)
 			{
-				float y = (k + 0.5f) / p.Scale, ms = range - y / H * range * 2f;
-				if (y > H) break;
-				p.Row(k, left, left + DensityAt(a, ms) / peak * reach, !s.HasP95 || ms >= s.Lo && ms <= s.Hi ? full : pale);
+				float y = (centre + k * pitch) / p.Scale, ms = (zero - y) / unit;
+				if (Mathf.Abs(ms) > range) continue;
+				float v = DensityAt(a, ms) / peak;
+				if (v >= 0.012f) p.Capsule(left, left + Mathf.Max(high, v * reach), y, high, color);
 			}
-			float mean = DensityAt(a, s.Mean) / peak * reach;
-			p.Box(left, Y(s.Mean) - 0.8f * thick, left + mean, Y(s.Mean) + 0.8f * thick, ground);
 			if (b != null)
 			{
-				for (float y = 0.5f; y < H; y += 1f)
+				float px = -1f, py = 0f;
+				for (float ms = range; ms >= -range; ms -= 1f / unit)
 				{
-					float x = left + DensityAt(b, range - y / H * range * 2f) / peak * reach;
+					float x = left + DensityAt(b, ms) / peak * reach, y = Y(ms);
 					if (px >= 0f) p.Line(px, py, x, y, line, 1.5f);
 					px = x;
 					py = y;
 				}
 			}
 			if (!s.HasP95) return;
-			foreach (float ms in new[] { s.Lo, s.Hi }) p.Dashed(left, Y(ms), right, Y(ms), G.Alpha(ink, 0.55f), 3f * thick, 3f * thick, thick);
+			foreach (float ms in new[] { s.Lo, s.Hi }) p.Dashed(left, Y(Mathf.Clamp(ms, -range, range)), left + reach, Y(Mathf.Clamp(ms, -range, range)), G.Alpha(stroke, 0.75f), 2.5f * u, 3f * u, Mathf.Max(1f / p.Scale, 0.6f * u));
 		}
 
-		/// <summary>The ends of the P95 区间 named at the right of a spread, each on the outer side of its rule (inside at the axis's end).</summary>
-		private static void P95Labels(Rect r, float range, SLTiming.Summary s, string name, Action<Rect, string> draw, float height)
+		/// <summary>
+		/// The ends of the P95 区间 named beside the bars, each at its rule, "P95" between them where there is room: the names
+		/// lie at least <paramref name="line"/> apart and <paramref name="edge"/> inside the axis, which runs from
+		/// <paramref name="top"/> over <paramref name="H"/>. <paramref name="draw"/> gets the middle, the text and whether it is an end.
+		/// </summary>
+		private static void P95Names(float top, float H, float range, SLTiming.Summary s, float line, float edge, Action<float, string, bool> draw)
 		{
 			if (!s.HasP95) return;
-			float Y(float ms) => r.y + (1f - (Mathf.Clamp(ms, -range, range) + range) / (range * 2f)) * r.height;
-			float hi = Y(s.Hi) - height, lo = Y(s.Lo);
-			draw(new Rect(r.x, hi < r.y ? Y(s.Hi) : hi, r.width, height), name + SLTiming.Side(s.Hi));
-			draw(new Rect(r.x, lo + height > r.yMax ? lo - height : lo, r.width, height), name + SLTiming.Side(s.Lo));
+			float Y(float ms) => top + (1f - (Mathf.Clamp(ms, -range, range) + range) / (range * 2f)) * H;
+			float hi = Mathf.Max(Y(s.Hi), top + edge), lo = Mathf.Min(Y(s.Lo), top + H - edge), apart = line - (lo - hi);
+			if (apart > 0f)
+			{
+				hi -= apart / 2f;
+				lo += apart / 2f;
+			}
+			draw(hi, SLTiming.Side(s.Hi), true);
+			draw(lo, SLTiming.Side(s.Lo), true);
+			if (lo - hi >= line * 2f) draw((lo + hi) / 2f, "P95", false);
 		}
 
 		/// <summary>Like a player's progress bar: the whole song, the shown part as a window to drag; zoom out, in and 全曲.</summary>
@@ -1225,7 +1190,7 @@ namespace Sekai.SLPlayer
 					var v = SmoothAt(d, (x + 1f) / track.width * d.End);
 					if (v.weight < 2f) continue;
 					float h = Mathf.Clamp(v.mean / 60f, -1f, 1f) * (track.height / 2f - 2f);
-					G.Fill(new Rect(track.x + x, h > 0f ? mid - h : mid, 2f, Mathf.Max(1f, Mathf.Abs(h))), OffsetColor(v.mean, 0.85f));
+					G.Fill(new Rect(track.x + x, h > 0f ? mid - h : mid, 2f, Mathf.Max(1f, Mathf.Abs(h))), G.Alpha(StrokeMark, 0.7f));
 				}
 			}
 			G.Round(win, 6f, G.Accent(0.1f));
@@ -1271,7 +1236,7 @@ namespace Sekai.SLPlayer
 					trendPlot.Box(x - 0.75f, Y(p.Mean + ci), x + 0.75f, Y(p.Mean - ci), G.TextDim);
 					trendPlot.Box(x - 3f, Y(p.Mean + ci) - 0.75f, x + 3f, Y(p.Mean + ci) + 0.75f, G.TextDim);
 					trendPlot.Box(x - 3f, Y(p.Mean - ci) - 0.75f, x + 3f, Y(p.Mean - ci) + 0.75f, G.TextDim);
-					trendPlot.Dot(x, Y(p.Mean), 4f, OffsetColor(p.Mean));
+					trendPlot.Dot(x, Y(p.Mean), 4f, StrokeMark);
 				}
 				trendPlot.Apply();
 			}
@@ -1370,7 +1335,7 @@ namespace Sekai.SLPlayer
 			}
 		}
 
-		/// <summary>A legend entry: a box, a dot, a solid rule or a dashed rule with its label.</summary>
+		/// <summary>A legend entry: a box, a dot, a solid rule, a dashed rule or a cross with its label.</summary>
 		private struct Swatch
 		{
 			public int Kind;
@@ -1381,6 +1346,7 @@ namespace Sekai.SLPlayer
 			public static Swatch Dot(Color c, string label) => new Swatch { Kind = 1, Color = c, Label = label };
 			public static Swatch Rule(Color c, string label) => new Swatch { Kind = 2, Color = c, Label = label };
 			public static Swatch Dash(Color c, string label) => new Swatch { Kind = 3, Color = c, Label = label };
+			public static Swatch Cross(Color c, string label) => new Swatch { Kind = 4, Color = c, Label = label };
 		}
 
 		/// <summary>
@@ -1433,6 +1399,9 @@ namespace Sekai.SLPlayer
 				break;
 			case 2:
 				G.Fill(new Rect(x, y - 1f, 12f, 2f), s.Color);
+				break;
+			case 4:
+				G.Text(new Rect(x, r.y, 12f, r.height), "×", 14, s.Color, true, TextAnchor.MiddleLeft);
 				break;
 			default:
 				G.Fill(new Rect(x, y - 0.5f, 4f, 1f), s.Color);

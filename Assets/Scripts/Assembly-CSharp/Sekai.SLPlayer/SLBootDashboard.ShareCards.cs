@@ -10,8 +10,9 @@ namespace Sekai.SLPlayer
 {
 	/// <summary>
 	/// The four designs of the share card, each for a light and a dark card, landscape 1600×900 and portrait 1080×1350:
-	/// 曲绘 (the jacket fills a side and gives the card its colour), 打点 (every note's offset along the song), 大字 (how far
-	/// from AP and FC, on the difficulty's colour) and 结算 (the app's own pages). Everything is placed in the card's pixels.
+	/// 曲绘 (the jacket fills a side and gives the card its colour), 打点 (every note's offset along the song, and how the
+	/// live ended in the game's own lettering), 大字 (how far from AP and FC, on the difficulty's colour) and 结算 (the app's
+	/// own pages). Everything is placed in the card's pixels.
 	/// A play without note offsets (before 2026-12-06) has its own layout in 打点 and 结算: the judgments as bars.
 	/// </summary>
 	public partial class SLBootDashboard
@@ -41,14 +42,14 @@ namespace Sekai.SLPlayer
 			}
 		}
 
-		/// <summary>The judgments as text and bars on a light card: the marks' colours (<see cref="MarksLight"/>), deepened to be read.</summary>
-		private static readonly Color[] JudgeLight = { G.Hex(0x0B7391), G.Hex(0xC92765), G.Hex(0x8A5B00), G.Hex(0x5F54B8), G.Hex(0xCF2B43) };
+		/// <summary>The judgments as text on a light card: the marks' colours (<see cref="MarksLight"/>), deepened to be read.</summary>
+		private static readonly Color[] JudgeLight = { G.Hex(0x535BC0), G.Hex(0xA03CB8), G.Hex(0x1A73AD), G.Hex(0x17794E), G.Hex(0x6B697F) };
 
-		/// <summary>The same as broad bars, and AP / FC once reached: large, so they may be brighter than text.</summary>
-		private static readonly Color[] BarsLight = { G.Hex(0x0F8CB0), G.Hex(0xEE4F8B), G.Hex(0xE9A100), G.Hex(0x7C6FD6), G.Hex(0xE0344E) };
+		/// <summary>The same as broad bars on a light card: between the two.</summary>
+		private static readonly Color[] BarsLight = { G.Hex(0x7F87E2), G.Hex(0xC566DF), G.Hex(0x3FA0DA), G.Hex(0x2BAE7B), G.Hex(0x8D8BA3) };
 
-		/// <summary>The half widths of PERFECT and GREAT (ms, song time).</summary>
-		private const float PerfectWindow = 41.7f, GreatWindow = 83.3f;
+		/// <summary>The half width of PERFECT (ms, song time).</summary>
+		private const float PerfectWindow = 41.7f;
 
 		/// <summary>The difficulty as a ground behind text, and the text on it: clear for the light card, deep for the dark one.</summary>
 		private static (Color ground, Color ink) DifficultyField(MusicDifficulty d, bool dark)
@@ -309,63 +310,44 @@ namespace Sekai.SLPlayer
 		private static bool HasNotes(CardFacts f) => f.Sum.N > 0 && f.Timing != null;
 
 		/// <summary>Half the height of the offset axis in ms.</summary>
-		private static float OffsetRange(CardFacts f) => Mathf.Clamp(Mathf.Ceil((Mathf.Abs(f.Sum.Mean) + 3f * f.Sum.Sd) / 10f) * 10f, 60f, 150f);
-
-		private static float SongEnd(CardFacts f) => Mathf.Max(1f, f.Timing.T.Max() + 400f);
-
-		/// <summary>The judgment windows are song time; the offsets shown are real time.</summary>
-		private static float InRealTime(CardFacts f, float window) => f.Play.Speed > 0f ? window / f.Play.Speed : window;
+		private static float OffsetRange(CardFacts f) => Mathf.Clamp(Mathf.Ceil((Mathf.Abs(f.Sum.Mean) + 3f * f.Sum.Sd) / 10f) * 10f, 50f, 150f);
 
 		/// <summary>
-		/// Every note: time across, early above the line and late below it, coloured by its judgment, the PERFECT window a
-		/// lighter field; a note never pressed is a cut through the whole plot. At the right, on the same axis, how many were
-		/// how early or late, and from edge to edge the two ends of the P95 区间. The caller has drawn the ground.
+		/// How a chart <paramref name="w"/> wide is shared: the notes, a gap, the bars, the names at the bars.
+		/// <paramref name="u"/> is the size of its marks.
 		/// </summary>
-		private void OffsetPlot(CardFacts f, Rect r, bool dark, Color field, Color axis, Color ink, float margin, float spreadW, float dot, float label)
+		private static (float notes, float bars, float names) PlotShares(float w, float u)
 		{
-			float range = OffsetRange(f), w = r.width, h = r.height;
+			float bars = Mathf.Min(86f * u, w * 0.15f), names = 40f * u;
+			return (w - bars - names - 16f * u, bars, names);
+		}
+
+		/// <summary>
+		/// Every note: time across, early above the line and late below it, in its judgment's colour, with the mean along the
+		/// song and the band that holds 95% of the notes; at the right on the same axis how many were how early or late, and
+		/// the two ends of the P95 区间. <paramref name="margin"/> is kept free at both sides; only the PERFECT window runs from
+		/// edge to edge. The caller has drawn the ground.
+		/// </summary>
+		private void OffsetPlot(CardFacts f, Rect r, bool dark, Color hair, Color ink, Color dim, float margin, float u, float label)
+		{
+			float range = OffsetRange(f), w = r.width, h = r.height, inset = 5f * u;
+			(float notes, float bars, _) = PlotShares(w - margin * 2f, u);
+			float left = margin + notes + 16f * u;
 			if (sharePlot.Begin(r, "card|" + cardDraws, 1f))
 			{
 				Color[] marks = dark ? MarksDark : MarksLight;
-				float end = SongEnd(f), right = NotesRight(w, margin, spreadW), perfect = InRealTime(f, PerfectWindow), great = InRealTime(f, GreatWindow);
-				float Y(float ms) => h / 2f - Mathf.Clamp(ms, -range, range) / range * h / 2f;
-				float X(float t) => margin + t / end * (right - margin);
-				sharePlot.Box(0f, Y(perfect), w, Y(-perfect), field);
-				if (great < range)
-				{
-					sharePlot.Box(0f, Y(great) - 0.5f, w, Y(great) + 0.5f, G.Alpha(axis, 0.45f));
-					sharePlot.Box(0f, Y(-great) - 0.5f, w, Y(-great) + 0.5f, G.Alpha(axis, 0.45f));
-				}
-				sharePlot.Box(0f, h / 2f - 0.75f, w, h / 2f + 0.75f, axis);
-				if (f.Sum.HasP95)
-				{
-					foreach (float ms in new[] { f.Sum.Lo, f.Sum.Hi }) sharePlot.Dashed(0f, Y(ms), w - spreadW - margin, Y(ms), G.Alpha(ink, 0.55f), 6f, 6f, 2f);
-				}
-				SLTiming.Data t = f.Timing;
-				for (int i = 0; i < t.Count; i++)
-				{
-					if (t.O[i] == SLTiming.None && t.R[i] == 0) sharePlot.Box(X(t.T[i]) - 1.5f, 0f, X(t.T[i]) + 1.5f, h, G.Alpha(marks[4], 0.85f));
-				}
-				// PERFECTs first, so that a worse judgment is never hidden under them; those stand on a ring of the ground.
-				for (int pass = 0; pass < 2; pass++)
-				{
-					for (int i = 0; i < t.Count; i++)
-					{
-						if (t.O[i] == SLTiming.None || (t.R[i] == 4) != (pass == 0)) continue;
-						float radius = pass == 0 ? dot : dot * 1.25f, x = X(t.T[i]), y = Mathf.Clamp(Y(t.O[i]), radius + 2f, h - radius - 2f);
-						if (pass == 1) sharePlot.Dot(x, y, radius + 1.5f, G.Alpha(field, 0.9f));
-						sharePlot.Dot(x, y, radius, G.Alpha(marks[4 - Mathf.Min(4, (int)t.R[i])], pass == 0 ? 0.62f : 1f));
-					}
-				}
-				PaintSpread(sharePlot, w - spreadW - margin, w, spreadW, h, range, f.Offsets, null, f.Sum, f.Sum, marks[0], field, ink, ink, 2f);
+				float Y(float ms) => h / 2f - Mathf.Clamp(ms, -range, range) / range * (h / 2f - inset);
+				// The judgment windows are song time; the offsets shown are real time.
+				float perfect = f.Play.Speed > 0f ? PerfectWindow / f.Play.Speed : PerfectWindow;
+				sharePlot.Box(0f, Y(perfect), w, Y(-perfect), G.Alpha(marks[0], dark ? 0.05f : 0.06f));
+				sharePlot.Box(0f, h / 2f - 0.3f * u, left + bars, h / 2f + 0.3f * u, hair);
+				PaintNotes(sharePlot, f.Along, 0f, f.Along.End, margin + 4f * u, margin + notes - 4f * u, Y, dark, (f.Sum.N > 650 ? 1.45f : 1.8f) * u, 1.3f * u, h - 5f * u);
+				PaintBars(sharePlot, left, bars, Y, range, f.Offsets, null, f.Sum, f.Sum, marks[0], dark ? StrokeDark : StrokeLight, ink, u);
 				sharePlot.Apply();
 			}
 			sharePlot.Draw(r);
-			P95Labels(new Rect(r.x, r.y, w - margin, h), range, f.Sum, "P95 ", (at, text) => T(at.xMax - 200f, at.y, 200f, at.height, label, Face.Medium, ink, text, Right), label * 1.5f);
+			P95Names(r.y + inset, h - inset * 2f, range, f.Sum, label * 1.35f, label * 2.2f, (y, text, end) => T(r.x + left + bars + 8f * u, y - label, 60f * u, label * 2f, label, Face.Medium, end ? ink : dim, text));
 		}
-
-		/// <summary>Where the notes end and the gap before the spread begins.</summary>
-		private static float NotesRight(float w, float margin, float spreadW) => w - margin - spreadW - 40f;
 
 		// ------------------------------------------------------------------ 1 曲绘
 
@@ -451,108 +433,167 @@ namespace Sekai.SLPlayer
 		private void DrawCardNotes(CardFacts f, bool dark, bool portrait, float W, float H)
 		{
 			SLStats.Play p = f.Play;
-			Color bg = dark ? G.Hex(0x181724) : G.Hex(0xF8F7FD), ink = dark ? G.Hex(0xECEBF5) : G.Hex(0x35345A), dim = dark ? G.Hex(0xBDBBD4) : G.Hex(0x5F5D84);
-			Color[] colors = dark ? MarksDark : JudgeLight;
-			Color[] bars = dark ? MarksDark : BarsLight;
-			Color got = bars[0], empty = dark ? G.Hex(0x292B44) : G.Hex(0xE3E6F2);
+			Color bg = dark ? G.Hex(0x1B1A2B) : G.Hex(0xFAFAFE), ink = dark ? G.Hex(0xEEEDF8) : G.Hex(0x3C3A5C), dim = dark ? G.Hex(0xAEACC9) : G.Hex(0x6C6A8D);
+			Color mark = dark ? StrokeDark : JudgeLight[0], empty = dark ? G.Hex(0x292B44) : G.Hex(0xE6E6F4);
 			bool notes = HasNotes(f);
+			string score = p.Score.ToString();
+			// A fine line around the jacket: a white one would have no edge on the light card, a black one none on the dark.
+			void Cover(float x, float y, float s, float radius)
+			{
+				Jacket(x, y, s, radius, empty, mark);
+				G.RoundOutline(new Rect(x, y, s, s), radius, 2f, G.Alpha(ink, 0.14f));
+			}
 			G.Fill(new Rect(0f, 0f, W, H), bg);
 			if (!portrait)
 			{
 				if (notes)
 				{
-					Jacket(56f, 40f, 188f, 14f, empty, got);
-					T(274f, 36f, 704f, 74f, 60f, Face.Heavy, ink, f.Title);
-					T(274f, 112f, 740f, 32f, 23f, Face.Plain, dim, f.Credit);
-					Pill(f, 274f, 168f, 216f, 58f, 29f, 14f);
-					DateAndMarks(f, 512f, 168f, 500f, 58f, 23f, dim, got);
-					T(1020f, 30f, 524f, 104f, 96f, Face.Heavy, ink, p.Score.ToString("N0"), Right);
-					ApFc(f, 1020f, 132f, 524f, 108f, 92f, ink, got, Right);
-					NoteStrip(f, dark, ink, dim, W, 264f, 372f, 150f, 56f, 5.6f);
+					Cover(56f, 40f, 188f, 14f);
+					float left = 1544f - WidthOf(score, 118f, Face.Heavy);
+					T(944f, 34f, 600f, 200f, 118f, Face.Heavy, ink, score, Right);
+					T(276f, 28f, left - 324f, 76f, 54f, Face.Heavy, ink, f.Title);
+					Ending(f, dark, 277f, 132f, 35f, mark);
+					Pill(f, 274f, 172f, 216f, 56f, 30f, 14f);
+					WhenAndMarks(f, 514f, 172f, left - 544f, 56f, 24f, dim, mark);
+					NoteStrip(f, dark, ink, dim, W, 262f, 378f, 56f, 2f, 21f);
 				}
 				else
 				{
-					Jacket(56f, 40f, 430f, 14f, empty, got);
-					T(530f, 34f, 1014f, 88f, 70f, Face.Heavy, ink, f.Title);
-					T(530f, 122f, 1014f, 34f, 24f, Face.Plain, dim, f.Credit);
-					Pill(f, 530f, 176f, 216f, 56f, 29f, 14f);
-					DateAndMarks(f, 768f, 176f, 776f, 56f, 23f, dim, got);
-					T(521f, 222f, 1020f, 156f, 154f, Face.Heavy, ink, p.Score.ToString("N0"));
-					ApFc(f, 526f, 386f, 1018f, 100f, 90f, ink, got);
-					JudgeBar(f, 510f, W, 130f, bars, bg);
+					Cover(56f, 40f, 430f, 14f);
+					T(532f, 36f, 1012f, 92f, 70f, Face.Heavy, ink, f.Title);
+					Ending(f, dark, 533f, 168f, 46f, mark);
+					Pill(f, 530f, 220f, 232f, 60f, 32f, 14f);
+					WhenAndMarks(f, 788f, 220f, 756f, 60f, 25f, dim, mark);
+					T(521f, 292f, 1023f, 190f, 176f, Face.Heavy, ink, score);
+					JudgeBar(f, 510f, W, 130f, dark ? MarksDark : BarsLight, bg);
 				}
-				Judges(f, 56f, 702f, 690f, 50f, 21f, ink, colors);
-				Figures(f, 806f, 702f, 150f, 42f, 20f, ink, dim, 2);
-				DeckCards(1108f, 704f, 80f, 9f, got);
+				DottedJudges(f, dark, 56f, 727f, 720f, 54f, 21f, ink, dim);
+				Figure(1130f, 727f, 200f, 54f, 21f, ink, dim, p.MaxCombo, "最大连击", Right);
+				Figure(1344f, 727f, 200f, 54f, 21f, ink, dim, p.Judged, "物量", Right);
 				if (p.V >= 2)
 				{
 					var set = new List<Run>();
 					if (p.Power > 0)
 					{
 						set.Add(new Run("综合力", 22f, Face.Medium, dim));
-						set.Add(new Run(p.Power.ToString("N0"), 22f, Face.Plain, dim, 8f));
+						set.Add(new Run(p.Power.ToString(), 22f, Face.Plain, dim, 8f));
 					}
 					set.Add(new Run("流速", 22f, Face.Medium, dim, 24f));
 					set.Add(new Run(p.NoteSpeed.ToString("0.##"), 22f, Face.Plain, dim, 8f));
 					set.Add(new Run("判定时机", 22f, Face.Medium, dim, 24f));
 					set.Add(new Run(p.TimingAdjust.ToString("0.##"), 22f, Face.Plain, dim, 8f));
 					if (p.Mirror) set.Add(new Run("镜像", 22f, Face.Medium, dim, 24f));
-					Runs(56f, 822f, 900f, 36f, Left, set);
+					Runs(56f, 820f, 900f, 36f, Left, set);
 				}
-				NameBeside(1544f, 822f, 36f, 25f, ink, dim, 18f);
+				NameBeside(1544f, 820f, 36f, 30f, ink, dim, 22f);
 				return;
 			}
 			if (notes)
 			{
-				Jacket(52f, 52f, 300f, 20f, empty, got);
-				T(388f, 50f, 640f, 84f, 70f, Face.Heavy, ink, f.Title);
-				T(388f, 138f, 640f, 36f, 26f, Face.Plain, dim, f.Credit);
-				Pill(f, 388f, 206f, 250f, 64f, 33f, 14f);
-				DateAndMarks(f, 388f, 300f, 640f, 44f, 25f, dim, got);
-				T(45f, 372f, 986f, 124f, 122f, Face.Heavy, ink, p.Score.ToString("N0"));
-				ApFc(f, 48f, 498f, 980f, 104f, 96f, ink, got);
-				NoteStrip(f, dark, ink, dim, W, 624f, 380f, 130f, 52f, 5.2f);
+				Cover(52f, 52f, 300f, 20f);
+				T(390f, 44f, 638f, 88f, 66f, Face.Heavy, ink, f.Title);
+				Ending(f, dark, 391f, 172f, 46f, mark);
+				Pill(f, 388f, 226f, 250f, 62f, 33f, 14f);
+				WhenAndMarks(f, 390f, 300f, 638f, 52f, 26f, dim, mark);
+				// The first digit's own margin is taken off, so that it stands on the cards' left edge.
+				T(score[0] == '1' ? 40f : 45f, 350f, 988f, 200f, 150f, Face.Heavy, ink, score);
+				NoteStrip(f, dark, ink, dim, W, 548f, 470f, 52f, 2.2f, 24f);
 			}
 			else
 			{
-				Jacket(52f, 52f, 460f, 20f, empty, got);
-				T(548f, 50f, 480f, 84f, 64f, Face.Heavy, ink, f.Title);
-				T(548f, 138f, 480f, 36f, 25f, Face.Plain, dim, f.Credit);
-				Pill(f, 548f, 206f, 250f, 64f, 33f, 14f);
-				T(548f, 292f, 480f, 40f, 25f, Face.Plain, dim, f.When);
-				T(548f, 336f, 480f, 40f, 25f, Face.Bold, got, string.Join("　", Marks(f)));
-				Figures(f, 548f, 414f, 190f, 44f, 21f, ink, dim, 2);
-				T(44f, 548f, 986f, 150f, 148f, Face.Heavy, ink, p.Score.ToString("N0"));
-				ApFc(f, 48f, 704f, 980f, 110f, 104f, ink, got);
-				JudgeBar(f, 858f, W, 140f, bars, bg);
+				Cover(52f, 52f, 460f, 20f);
+				T(548f, 44f, 480f, 88f, 64f, Face.Heavy, ink, f.Title);
+				Ending(f, dark, 549f, 174f, 46f, mark);
+				Pill(f, 548f, 236f, 250f, 64f, 33f, 14f);
+				WhenAndMarks(f, 548f, 316f, 480f, 48f, 26f, dim, mark);
+				T(score[0] == '1' ? 38f : 43f, 570f, 990f, 230f, 190f, Face.Heavy, ink, score);
+				JudgeBar(f, 858f, W, 140f, dark ? MarksDark : BarsLight, bg);
 			}
-			Judges(f, 52f, 1066f, 996f, 52f, 22f, ink, colors);
-			// The combo is nowhere else on this card, so it takes the place of a deck that is not on record.
-			if (shareDeck != null || p.Power > 0) DeckAndPower(f, 52f, 1204f, got, ink, dim);
-			else if (notes) Figures(f, 52f, 1208f, 190f, 38f, 20f, ink, dim, 2);
-			NameBelow(1028f, 1208f, 32f, ink, dim, 50f, 20f);
+			DottedJudges(f, dark, 52f, 1114f, 996f, 56f, 23f, ink, dim);
+			Figure(52f, 1250f, 190f, 44f, 23f, ink, dim, p.MaxCombo, "最大连击");
+			Figure(246f, 1250f, 170f, 44f, 23f, ink, dim, p.Judged, "物量");
+			if (p.Power > 0) Figure(424f, 1250f, 260f, 44f, 23f, ink, dim, p.Power, "综合力");
+			NameBelow(1028f, 1223f, 36f, ink, dim, 50f, 23f);
+		}
+
+		/// <summary>
+		/// How the live ended in the game's own lettering, its capitals <paramref name="cap"/> high around
+		/// <paramref name="y"/>: as it is on the dark card; its pale colours get a dark rim on the light one. In plain type
+		/// while the picture cannot be had.
+		/// </summary>
+		private void Ending(CardFacts f, bool dark, float x, float y, float cap, Color ink)
+		{
+			int which = EndingOf(f.Play);
+			Lettering l = shareEndings[which];
+			if (l == null || l.Picture == null)
+			{
+				T(x, y - cap, 480f, cap * 2f, cap * 1.3f, Face.Heavy, ink, EndingNames[which]);
+				return;
+			}
+			float k = cap / l.Letters.height;
+			Rect r = new Rect(x - l.Letters.x * k, y - l.Letters.center.y * k, l.Picture.width * k, l.Picture.height * k);
+			void Draw(float dx, float dy, Color c) => GUI.DrawTexture(new Rect(r.x + dx, r.y + dy, r.width, r.height), l.Picture, ScaleMode.StretchToFill, true, 0f, c, 0f, 0f);
+			if (!dark)
+			{
+				Color rim = G.Hex(0x5C5894);
+				for (int i = 0; i < 16; i++) Draw(Mathf.Cos(i * Mathf.PI / 8f) * cap * 0.062f, Mathf.Sin(i * Mathf.PI / 8f) * cap * 0.062f, rim);
+			}
+			Draw(0f, 0f, Color.white);
+		}
+
+		/// <summary>The date and what the score must not be read without, an own chart among it (this card has no credit line).</summary>
+		private static void WhenAndMarks(CardFacts f, float x, float y, float w, float h, float size, Color dim, Color mark)
+		{
+			var runs = new List<Run> { new Run(f.When, size, Face.Plain, dim) };
+			if (f.Play.ChartId != null) runs.Add(new Run("自制谱面", size, Face.Bold, mark, size));
+			runs.AddRange(Marks(f).Select(m => new Run(m, size, Face.Bold, mark, size)));
+			Runs(x, y, w, h, Left, runs);
+		}
+
+		/// <summary>The judgments as numbers around <paramref name="y"/>, each over its name with a dot in the chart's colour.</summary>
+		private static void DottedJudges(CardFacts f, bool dark, float x, float y, float w, float size, float label, Color ink, Color dim)
+		{
+			// The first column holds four digits.
+			float[] share = { 1.42f, 1.1f, 0.94f, 0.8f, 0.74f };
+			Color[] marks = dark ? MarksDark : MarksLight;
+			for (int i = 0; i < 5; i++)
+			{
+				float cw = w * share[i] / 5f, dot = Mathf.Round(label * 0.52f), ly = y + size * 0.93f;
+				// Nothing stands at the right of the last one.
+				T(x, y - size, i < 4 ? cw - 10f : cw * 1.6f, size * 2f, size, Face.Heavy, ink, f.Counts[i].ToString());
+				G.Round(new Rect(x, ly - dot / 2f, dot, dot), dot / 2f, marks[i]);
+				T(x + dot + label * 0.36f, ly - label, cw - dot - label * 0.36f - 4f, label * 2f, label, Face.Plain, dim, JudgeNames[i]);
+				x += cw;
+			}
+		}
+
+		/// <summary>One number around <paramref name="y"/> over its name.</summary>
+		private static void Figure(float x, float y, float w, float size, float label, Color ink, Color dim, int n, string name, int align = Left)
+		{
+			T(x, y - size, w, size * 2f, size, Face.Heavy, ink, n.ToString(), align);
+			T(x, y + size * 0.93f - label, w, label * 2f, label, Face.Medium, dim, name, align);
 		}
 
 		/// <summary>The offsets across the whole card: the ground and the PERFECT window to both edges, the marks inside the margins.</summary>
-		private void NoteStrip(CardFacts f, bool dark, Color ink, Color dim, float W, float y, float h, float spreadW, float margin, float dot)
+		private void NoteStrip(CardFacts f, bool dark, Color ink, Color dim, float W, float y, float h, float margin, float u, float label)
 		{
-			Color axis = dark ? G.Hex(0x5D6790) : G.Hex(0xA9B4CC);
-			float x1 = NotesRight(W, margin, spreadW), end = SongEnd(f);
-			G.Fill(new Rect(0f, y, W, h), dark ? G.Hex(0x1F1E30) : G.Hex(0xECEEF7));
-			OffsetPlot(f, new Rect(0f, y, W, h), dark, dark ? G.Hex(0x292B44) : Color.white, axis, ink, margin, spreadW, dot, W < 1200f ? 22f : 20f);
-			T(margin, y + 10f, 240f, 34f, 23f, Face.Heavy, dim, "FAST " + f.Play.Fast);
-			T(margin, y + h - 44f, 240f, 34f, 23f, Face.Heavy, dim, "LATE " + f.Play.Late);
-			// The portrait card is seen smaller (on a phone), so its small type is larger.
-			float tick = W < 1200f ? 22f : 18f, small = W < 1200f ? 24f : 19f;
-			float wordsW = WidthOf(Spread(f), small, Face.Medium), words = W - margin - wordsW;
-			for (int s = 30; s * 1000f < end; s += 30)
+			Color hair = dark ? G.Hex(0x3B395A) : G.Hex(0xE4E3F0);
+			G.Fill(new Rect(0f, y, W, h), dark ? G.Hex(0x232237) : Color.white);
+			OffsetPlot(f, new Rect(0f, y, W, h), dark, hair, ink, dim, margin, u, label);
+			// At the right, over and under the names of the P95 区间: at the left they would lie on notes.
+			T(W - margin - 240f, y + label * 0.15f, 240f, label * 2f, label, Face.Plain, dim, "FAST " + f.Play.Fast, Right);
+			T(W - margin - 240f, y + h - label * 2.15f, 240f, label * 2f, label, Face.Plain, dim, "LATE " + f.Play.Late, Right);
+			float end = f.Along.End, x0 = margin + 4f * u, across = PlotShares(W - margin * 2f, u).notes - 8f * u;
+			float wordsW = WidthOf(Spread(f), label, Face.Medium), words = W - margin - wordsW;
+			// Every half minute, or every minute where that stands too close.
+			int step = across * 30f / end >= 130f ? 30 : 60;
+			for (int s = step; s < end - 3f; s += step)
 			{
-				float x = margin + s * 1000f / end * (x1 - margin);
-				if (x + 50f > words || x > x1 - 60f) break;
-				G.Fill(new Rect(x, y + h, 2f, 9f), axis);
-				T(x - 40f, y + h + 10f, 82f, 28f, tick, Face.Plain, dim, $"{s / 60}:{s % 60:00}", Centre);
+				float x = x0 + s / end * across;
+				if (x + label * 2.5f > words) break;
+				T(x - 60f, y + h + label * 0.2f, 120f, label * 2f, label, Face.Plain, dim, $"{s / 60}:{s % 60:00}", Centre);
 			}
-			T(words - 10f, y + h + 8f, wordsW + 10f, 32f, small, Face.Medium, dim, Spread(f), Right);
+			T(words - 10f, y + h + label * 0.2f, wordsW + 10f, label * 2f, label, Face.Medium, dim, Spread(f), Right);
 		}
 
 		// ------------------------------------------------------------------ 3 大字
@@ -658,7 +699,7 @@ namespace Sekai.SLPlayer
 			Color ink = dark ? G.Hex(0xECEBF5) : G.Hex(0x444466), dim = dark ? G.Hex(0xBDBBD4) : G.Hex(0x66648A), line = dark ? G.Hex(0x3D3B5C) : G.Hex(0xE2E0EF);
 			Color[] colors = dark ? MarksDark : JudgeLight;
 			Color[] broad = dark ? MarksDark : BarsLight;
-			Color ac = broad[0], headInk = Color.white, headDim = G.Hex(0xDDDBEF), track = dark ? G.Hex(0x353355) : G.Hex(0xEEEBF9);
+			Color ac = dark ? broad[0] : colors[0], headInk = Color.white, headDim = G.Hex(0xDDDBEF), track = dark ? G.Hex(0x353355) : G.Hex(0xEEEBF9);
 			bool notes = HasNotes(f);
 
 			void Caps(float x, float y, float h, float size)
@@ -667,7 +708,7 @@ namespace Sekai.SLPlayer
 				{
 					float w = Mathf.Ceil(WidthOf(text, size, Face.Heavy)) + h * 0.8f;
 					G.Round(new Rect(x, y, w, h), h / 2f, got ? ac : dark ? G.Hex(0x5B598A) : G.Hex(0x6F6C96));
-					T(x, y, w, h, size, Face.Heavy, got && dark ? G.Hex(0x0F2C36) : Color.white, text, Centre);
+					T(x, y, w, h, size, Face.Heavy, got && dark ? G.Hex(0x1E1D40) : Color.white, text, Centre);
 					x += w + 14f;
 				}
 			}
@@ -696,10 +737,10 @@ namespace Sekai.SLPlayer
 					if (f.Counts[i] > 0) G.Round(new Rect(bx, top + rh / 2f - 9f, Mathf.Max(18f, bw * f.Counts[i] / total), 18f), 9f, broad[i]);
 				}
 			}
-			void Plot(float x, float y, float w, float h, float spreadW, float dot, float label)
+			void Plot(float x, float y, float w, float h, float u, float label)
 			{
-				G.Round(new Rect(x, y, w, h), 10f, dark ? G.Hex(0x222136) : G.Hex(0xECEEF7));
-				OffsetPlot(f, new Rect(x, y, w, h), dark, dark ? G.Hex(0x313050) : Color.white, dark ? G.Hex(0x626A94) : G.Hex(0xA9B4CC), ink, 18f, spreadW, dot, label);
+				G.Round(new Rect(x, y, w, h), 10f, dark ? G.Hex(0x222136) : G.Hex(0xF8F8FD));
+				OffsetPlot(f, new Rect(x, y, w, h), dark, dark ? G.Hex(0x45436A) : G.Hex(0xDDDCEC), ink, dim, 18f, u, label);
 			}
 
 			G.Fill(new Rect(0f, 0f, W, H), bg);
@@ -724,7 +765,7 @@ namespace Sekai.SLPlayer
 					G.Round(new Rect(510f, 442f, 1034f, 334f), 18f, panel);
 					T(538f, 458f, 300f, 40f, 24f, Face.Bold, ink, "判定偏差");
 					Runs(1100f, 458f, 416f, 40f, Right, FastLate(f, 22f, dim));
-					Plot(538f, 508f, 978f, 208f, 140f, 4.4f, 18f);
+					Plot(538f, 508f, 978f, 208f, 1.5f, 18f);
 					T(538f, 722f, 978f, 36f, 21f, Face.Medium, dim, Spread(f));
 				}
 				else
@@ -759,7 +800,7 @@ namespace Sekai.SLPlayer
 				G.Round(new Rect(52f, 846f, 976f, 324f), 20f, panel);
 				T(84f, 862f, 300f, 44f, 26f, Face.Bold, ink, "判定偏差");
 				T(500f, 862f, 496f, 44f, 23f, Face.Medium, dim, Spread(f), Right);
-				Plot(84f, 918f, 912f, 232f, 130f, 4.4f, 20f);
+				Plot(84f, 918f, 912f, 232f, 1.6f, 20f);
 			}
 			else
 			{

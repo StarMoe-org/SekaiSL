@@ -96,7 +96,6 @@ namespace ReSekai
 						+ "\"mirror\":{\"type\":\"boolean\",\"description\":\"镜像谱面\"},\"simultaneous_line\":{\"type\":\"boolean\",\"description\":\"双押线\"},\"fast_late_flick\":{\"type\":\"boolean\",\"description\":\"打偏时的 LATE / FAST / FLICK 提示\"},"
 						+ "\"use_120fps\":{\"type\":\"boolean\",\"description\":\"120 帧（游戏的选项，手机上有效）\"},"
 						+ "\"note_follows_speed\":{\"type\":\"boolean\",\"description\":\"音符流速跟着变速\"},"
-						+ "\"offset_curves\":{\"type\":\"boolean\",\"description\":\"偏差图样式：true 曲线，false 柱状（分享图跟着它）\"},"
 						+ "\"live_hud\":{\"type\":\"boolean\",\"description\":\"实时偏差面板\"},\"live_hud_side\":{\"type\":\"string\",\"enum\":[\"left\",\"right\"]},"
 						+ "\"keys\":{\"description\":\"电脑上的演奏按键：{\\\"tap\\\":[6 个键],\\\"flick\\\":[6 个键]}，从左到右是 1–6 轨，可以只给一组；\\\"default\\\" 恢复默认。键名如 S、Digit1、Semicolon、Space、LeftShift、Numpad4\"}}"),
 					Description = "读或改演奏设置（游戏自己的设置项，下一局生效）。不给参数就只读。" },
@@ -459,7 +458,6 @@ namespace ReSekai
 			if (c.Args["fast_late_flick"] != null) { s.IsFastLateFlick = (bool)c.Args["fast_late_flick"]; changed = true; }
 			if (c.Args["use_120fps"] != null) { s.Use120FPS = (bool)c.Args["use_120fps"]; changed = true; }
 			if (c.Args["note_follows_speed"] != null) SLLaunch.NoteSpeedFollows = (bool)c.Args["note_follows_speed"];
-			if (c.Args["offset_curves"] != null) SLBootDashboard.OffsetCurves = (bool)c.Args["offset_curves"];
 			if (changed)
 			{
 				if (d != null) d.ApplySettings();
@@ -474,7 +472,7 @@ namespace ReSekai
 				["note_effect"] = s.NoteEffect + 1, ["note_hidden"] = Mathf.RoundToInt((1f - s.NoteShowRate) * 100f), ["preview"] = SLPreview.On,
 				["brightness"] = Mathf.RoundToInt(s.Brightness * 100f), ["lane"] = Mathf.RoundToInt(s.LaneTransparent * 100f), ["mirror"] = s.IsMirror,
 				["simultaneous_line"] = s.UseSimultaneousPushingLine, ["fast_late_flick"] = s.IsFastLateFlick, ["changed"] = changed,
-				["live_hud"] = SLLiveHud.On, ["live_hud_side"] = SLLiveHud.Side == 1 ? "right" : "left", ["keys"] = KeysJson(), ["use_120fps"] = s.Use120FPS, ["note_follows_speed"] = SLLaunch.NoteSpeedFollows, ["offset_curves"] = SLBootDashboard.OffsetCurves, ["refresh_120"] = SLAndroidFiles.RefreshRate(120f, false),
+				["live_hud"] = SLLiveHud.On, ["live_hud_side"] = SLLiveHud.Side == 1 ? "right" : "left", ["keys"] = KeysJson(), ["use_120fps"] = s.Use120FPS, ["note_follows_speed"] = SLLaunch.NoteSpeedFollows, ["refresh_120"] = SLAndroidFiles.RefreshRate(120f, false),
 				["target_fps"] = Application.targetFrameRate, ["refresh_rate"] = Screen.currentResolution.refreshRate,
 				["power"] = SLDeck.Current.Power, ["deck_power"] = SLMock.DeckPower,
 				["skills"] = new JArray(Enumerable.Range(0, SLDeck.Members).Select(i => new JArray(SLDeck.Current.Skills[i], SLDeck.Current.Levels[i]))),

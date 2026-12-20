@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using ReSekai;
+using Sekai.Live;
 using UnityEngine;
 using G = ReSekai.ReSekaiGui;
 
@@ -30,6 +31,21 @@ namespace Sekai.SLPlayer
 		private int shareJacketFor = -1;
 		private float shareHue, shareColour;
 		private bool shareBright;
+
+		/// <summary>The game's lettering for how a live ended, as copied from its effect bundle (kept once loaded).</summary>
+		private readonly Lettering[] shareEndings = new Lettering[3];
+
+		/// <summary>LIVE CLEAR!, FULL COMBO!, ALL PERFECT!!: the textures of the effect the game ends a live with, and the words.</summary>
+		private static readonly string[] EndingPictures = { "LIVE-CLEAR", "FULL-COMBO", "ALL-PERFECT" }, EndingNames = { "LIVE CLEAR!", "FULL COMBO!", "ALL PERFECT!!" };
+
+		private static int EndingOf(SLStats.Play p) => p.AllPerfect ? 2 : p.FullCombo ? 1 : 0;
+
+		/// <summary>A picture of words and where in it the letters stand (its pixels, y down).</summary>
+		private sealed class Lettering
+		{
+			public Texture2D Picture;
+			public Rect Letters;
+		}
 
 		/// <summary>The pictures of the play's deck, leader first; null when the play has no cards on record.</summary>
 		private Texture2D[] shareDeck;
@@ -105,6 +121,15 @@ namespace Sekai.SLPlayer
 			{
 				Debug.LogException(ex);
 			}
+			int ending = EndingOf(p);
+			try
+			{
+				if (shareEndings[ending] == null) shareEndings[ending] = await EndingArt(EndingPictures[ending]);
+			}
+			catch (Exception ex)
+			{
+				Debug.LogException(ex);
+			}
 			if (this == null || load != shareLoads) return;
 			if (shareJacketFor != p.MusicId || shareJacket == null)
 			{
@@ -144,6 +169,54 @@ namespace Sekai.SLPlayer
 				if (list[i] == null) return null;
 			}
 			return list;
+		}
+
+		/// <summary>
+		/// The lettering from the bundle of the effects that end a live (there after any live on this device): a copy without
+		/// the faint shade around the letters, which take their colour over their edges so that they shrink cleanly.
+		/// </summary>
+		private static async UniTask<Lettering> EndingArt(string name)
+		{
+			string bundle = LiveConfig.ResultBundleName;
+			await Have(bundle);
+			Texture2D from = CP.SingletonMonoBehaviour<AssetManager>.Instance.LoadAssetBundle<Texture2D>(bundle, name);
+			if (from == null) return null;
+			Texture2D copy = ReadableCopy(from);
+			Color32[] px = copy.GetPixels32();
+			int w = copy.width, h = copy.height, x0 = w, x1 = -1, y0 = h, y1 = -1;
+			Color32 last = new Color32(255, 255, 255, 0);
+			for (int x = 0; x < w; x++)
+			{
+				int r = 0, g = 0, b = 0, n = 0;
+				for (int y = 0; y < h; y++)
+				{
+					Color32 c = px[y * w + x];
+					if (c.a < 250) continue;
+					r += c.r;
+					g += c.g;
+					b += c.b;
+					n++;
+					x0 = Mathf.Min(x0, x);
+					x1 = Mathf.Max(x1, x);
+					y0 = Mathf.Min(y0, y);
+					y1 = Mathf.Max(y1, y);
+				}
+				if (n > 0) last = new Color32((byte)(r / n), (byte)(g / n), (byte)(b / n), 0);
+				for (int y = 0; y < h; y++)
+				{
+					int i = y * w + x;
+					byte a = px[i].a;
+					if (a < 250) px[i] = new Color32(last.r, last.g, last.b, (byte)Mathf.Clamp((a - 128) * 2, 0, 255));
+				}
+			}
+			if (x1 < 0)
+			{
+				Destroy(copy);
+				return null;
+			}
+			copy.SetPixels32(px);
+			copy.Apply(true);
+			return new Lettering { Picture = copy, Letters = new Rect(x0, h - 1 - y1, x1 - x0 + 1, y1 - y0 + 1) };
 		}
 
 		private static async UniTask Have(string bundle)
@@ -299,6 +372,9 @@ namespace Sekai.SLPlayer
 			public SLTiming.Data Timing;
 			public List<int> Offsets;
 			public SLTiming.Summary Sum;
+
+			/// <summary>The notes smoothed along the song, for the chart's mean and band.</summary>
+			public StatsData Along;
 			public bool JudgeCard;
 		}
 
@@ -320,6 +396,11 @@ namespace Sekai.SLPlayer
 			f.Timing = SLStats.Timing(p);
 			f.Offsets = f.Timing?.O.Where(o => o != SLTiming.None).ToList() ?? new List<int>();
 			f.Sum = SLTiming.Summarize(f.Offsets);
+			if (f.Offsets.Count > 0)
+			{
+				f.Along = new StatsData { Notes = new List<SLTiming.Data> { f.Timing } };
+				Smooth(f.Along);
+			}
 			f.JudgeCard = p.Skills != null && p.Skills.Any(id => SkillKind(Master.GetMasterSkill(id)) == "判卡");
 			f.Hue = shareHue;
 			f.Colour = shareColour;
