@@ -40,7 +40,7 @@ namespace Sekai.SLPlayer
 			};
 			if (p.V >= 2)
 			{
-				o["deck"] = new JObject { ["power"] = p.Power, ["skills"] = p.Skills != null ? new JArray(p.Skills) : null, ["levels"] = p.Levels != null ? new JArray(p.Levels) : null, ["cards"] = p.Cards != null ? new JArray(p.Cards) : null };
+				o["deck"] = new JObject { ["power"] = p.Power, ["skills"] = p.Skills != null ? new JArray(p.Skills) : null, ["levels"] = p.Levels != null ? new JArray(p.Levels) : null };
 				o["settings"] = new JObject { ["note_speed"] = Math.Round(p.NoteSpeed, 2), ["timing_adjust"] = Math.Round(p.TimingAdjust, 2), ["mirror"] = p.Mirror };
 				o["platform"] = p.Platform;
 				o["app"] = p.App;

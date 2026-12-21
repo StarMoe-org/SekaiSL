@@ -5,16 +5,14 @@ using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using ReSekai;
-using Sekai.Live;
 using UnityEngine;
 using G = ReSekai.ReSekaiGui;
 
 namespace Sekai.SLPlayer
 {
 	/// <summary>
-	/// The share card of one play: a picture (landscape 1600×900 or portrait 1080×1350, light or dark, in one of four
-	/// designs, see SLBootDashboard.ShareCards) with the song, the score, the judgments, how far from AP and FC, the offsets
-	/// and the deck. It is drawn with the same GUI as the panel into a render texture and read back as a PNG; the dialog
+	/// The share card of one play: a picture (landscape 1600×900 or portrait 1080×1350, light or dark, see
+	/// SLBootDashboard.ShareCards) with the song, the score, the judgments, how far from AP and FC and the offsets. It is drawn with the same GUI as the panel into a render texture and read back as a PNG; the dialog
 	/// shows it before it is saved (Windows: a save dialog; Android: Pictures/SekaiSL, or the system share sheet).
 	/// </summary>
 	public partial class SLBootDashboard
@@ -26,31 +24,10 @@ namespace Sekai.SLPlayer
 		private ShareLook shareLook;
 		private Texture2D shareCard;
 
-		/// <summary>The song's picture as a copy that can be read and shrinks cleanly, with the colour a card takes from it.</summary>
+		/// <summary>The song's picture as a copy that shrinks cleanly.</summary>
 		private Texture2D shareJacket;
 		private int shareJacketFor = -1;
-		private float shareHue, shareColour;
-		private bool shareBright;
-
-		/// <summary>The game's lettering for how a live ended, as copied from its effect bundle (kept once loaded).</summary>
-		private readonly Lettering[] shareEndings = new Lettering[3];
-
-		/// <summary>LIVE CLEAR!, FULL COMBO!, ALL PERFECT!!: the textures of the effect the game ends a live with, and the words.</summary>
-		private static readonly string[] EndingPictures = { "LIVE-CLEAR", "FULL-COMBO", "ALL-PERFECT" }, EndingNames = { "LIVE CLEAR!", "FULL COMBO!", "ALL PERFECT!!" };
-
-		private static int EndingOf(SLStats.Play p) => p.AllPerfect ? 2 : p.FullCombo ? 1 : 0;
-
-		/// <summary>A picture of words and where in it the letters stand (its pixels, y down).</summary>
-		private sealed class Lettering
-		{
-			public Texture2D Picture;
-			public Rect Letters;
-		}
-
-		/// <summary>The pictures of the play's deck, leader first; null when the play has no cards on record.</summary>
-		private Texture2D[] shareDeck;
-
-		/// <summary>Counts the loads, so one overtaken by the next play does not put its pictures on the other's card.</summary>
+		/// <summary>Counts the loads, so one overtaken by the next play does not put its picture on the other's card.</summary>
 		private int shareLoads;
 		private bool shareDirty;
 		private bool shareLoading;
@@ -60,19 +37,17 @@ namespace Sekai.SLPlayer
 		private int cardDraws;
 		private readonly SLPlot sharePlot = new SLPlot();
 
-		/// <summary>How the card looks: the design (<see cref="ShareStyles"/>), light or dark, landscape or portrait.</summary>
+		/// <summary>How the card looks: light or dark, landscape or portrait.</summary>
 		internal struct ShareLook
 		{
-			public int Style;
 			public bool Dark, Portrait;
 		}
 
-		private const string PrefShareStyle = "SL_SHARE_STYLE", PrefShareDark = "SL_SHARE_DARK", PrefSharePortrait = "SL_SHARE_PORTRAIT";
+		private const string PrefShareDark = "SL_SHARE_DARK", PrefSharePortrait = "SL_SHARE_PORTRAIT";
 
-		/// <summary>The look last chosen in the dialog; at first 曲绘, as light or dark as the panel, upright on a phone.</summary>
+		/// <summary>The look last chosen in the dialog; at first as light or dark as the panel, upright on a phone.</summary>
 		internal static ShareLook SavedShareLook => new ShareLook
 		{
-			Style = Mathf.Clamp(PlayerPrefs.GetInt(PrefShareStyle, 0), 0, ShareStyles.Length - 1),
 			Dark = PlayerPrefs.GetInt(PrefShareDark, G.Night ? 1 : 0) != 0,
 			Portrait = PlayerPrefs.GetInt(PrefSharePortrait, Application.isMobilePlatform ? 1 : 0) != 0
 		};
@@ -87,7 +62,7 @@ namespace Sekai.SLPlayer
 			shareLook = look;
 			shareDirty = true;
 			shareError = null;
-			LoadSharePictures(p).Forget();
+			LoadSharePicture(p).Forget();
 		}
 
 		private void CloseShare()
@@ -97,34 +72,15 @@ namespace Sekai.SLPlayer
 			shareCard = null;
 		}
 
-		/// <summary>The song's jacket and the deck's cards, downloaded first when they are not cached. A card is drawn without what cannot be had.</summary>
-		private async UniTaskVoid LoadSharePictures(SLStats.Play p)
+		/// <summary>The song's jacket, downloaded first when it is not cached. The card is drawn without one that cannot be had.</summary>
+		private async UniTaskVoid LoadSharePicture(SLStats.Play p)
 		{
 			int load = ++shareLoads;
 			shareLoading = true;
-			shareDeck = null;
 			Texture2D jacket = null;
-			Texture2D[] deck = null;
 			try
 			{
 				if (shareJacketFor != p.MusicId || shareJacket == null) jacket = await JacketOf(p.MusicId);
-			}
-			catch (Exception ex)
-			{
-				Debug.LogException(ex);
-			}
-			try
-			{
-				deck = await DeckOf(p);
-			}
-			catch (Exception ex)
-			{
-				Debug.LogException(ex);
-			}
-			int ending = EndingOf(p);
-			try
-			{
-				if (shareEndings[ending] == null) shareEndings[ending] = await EndingArt(EndingPictures[ending]);
 			}
 			catch (Exception ex)
 			{
@@ -136,9 +92,7 @@ namespace Sekai.SLPlayer
 				if (shareJacket != null) Destroy(shareJacket);
 				shareJacket = jacket != null ? ReadableCopy(jacket) : null;
 				shareJacketFor = p.MusicId;
-				TakeColour();
 			}
-			shareDeck = deck;
 			shareLoading = false;
 			shareDirty = true;
 		}
@@ -151,72 +105,6 @@ namespace Sekai.SLPlayer
 			if (SLSongs.TryAsset(bundle, asset, out Texture2D own)) return own;
 			await Have(bundle);
 			return CP.SingletonMonoBehaviour<AssetManager>.Instance.LoadAssetBundle<Texture2D>(bundle, asset);
-		}
-
-		/// <summary>The thumbnails of the cards a play was made with. Every live needs their bundle, so it is there after a play on this device.</summary>
-		private static async UniTask<Texture2D[]> DeckOf(SLStats.Play p)
-		{
-			if (p.Cards == null || p.Cards.Length == 0) return null;
-			string bundle = AssetBundleNames.GetCharacterThumbnailName();
-			await Have(bundle);
-			var list = new Texture2D[p.Cards.Length];
-			for (int i = 0; i < list.Length; i++)
-			{
-				MasterCard card = Master.GetMasterCard(p.Cards[i]);
-				if (card == null) return null;
-				bool trained = p.Trained != null && i < p.Trained.Length && p.Trained[i];
-				list[i] = CP.SingletonMonoBehaviour<AssetManager>.Instance.LoadAssetBundle<Texture2D>(bundle, card.assetbundleName + (trained ? "_after_training" : "_normal"));
-				if (list[i] == null) return null;
-			}
-			return list;
-		}
-
-		/// <summary>
-		/// The lettering from the bundle of the effects that end a live (there after any live on this device): a copy without
-		/// the faint shade around the letters, which take their colour over their edges so that they shrink cleanly.
-		/// </summary>
-		private static async UniTask<Lettering> EndingArt(string name)
-		{
-			string bundle = LiveConfig.ResultBundleName;
-			await Have(bundle);
-			Texture2D from = CP.SingletonMonoBehaviour<AssetManager>.Instance.LoadAssetBundle<Texture2D>(bundle, name);
-			if (from == null) return null;
-			Texture2D copy = ReadableCopy(from);
-			Color32[] px = copy.GetPixels32();
-			int w = copy.width, h = copy.height, x0 = w, x1 = -1, y0 = h, y1 = -1;
-			Color32 last = new Color32(255, 255, 255, 0);
-			for (int x = 0; x < w; x++)
-			{
-				int r = 0, g = 0, b = 0, n = 0;
-				for (int y = 0; y < h; y++)
-				{
-					Color32 c = px[y * w + x];
-					if (c.a < 250) continue;
-					r += c.r;
-					g += c.g;
-					b += c.b;
-					n++;
-					x0 = Mathf.Min(x0, x);
-					x1 = Mathf.Max(x1, x);
-					y0 = Mathf.Min(y0, y);
-					y1 = Mathf.Max(y1, y);
-				}
-				if (n > 0) last = new Color32((byte)(r / n), (byte)(g / n), (byte)(b / n), 0);
-				for (int y = 0; y < h; y++)
-				{
-					int i = y * w + x;
-					byte a = px[i].a;
-					if (a < 250) px[i] = new Color32(last.r, last.g, last.b, (byte)Mathf.Clamp((a - 128) * 2, 0, 255));
-				}
-			}
-			if (x1 < 0)
-			{
-				Destroy(copy);
-				return null;
-			}
-			copy.SetPixels32(px);
-			copy.Apply(true);
-			return new Lettering { Picture = copy, Letters = new Rect(x0, h - 1 - y1, x1 - x0 + 1, y1 - y0 + 1) };
 		}
 
 		private static async UniTask Have(string bundle)
@@ -243,48 +131,6 @@ namespace Sekai.SLPlayer
 				RenderTexture.active = prev;
 				RenderTexture.ReleaseTemporary(rt);
 			}
-		}
-
-		/// <summary>
-		/// The jacket's main hue (the 30° that weigh most, a pixel counting by the square of its colourfulness), how colourful
-		/// the jacket is as a whole (a nearly white or grey one gives a nearly grey card), and whether it is very bright.
-		/// </summary>
-		private void TakeColour()
-		{
-			shareHue = 200f;
-			shareColour = 1f;
-			shareBright = false;
-			if (shareJacket == null) return;
-			int level = 0;
-			while (level + 1 < shareJacket.mipmapCount && (shareJacket.width >> (level + 1)) >= 40) level++;
-			Color32[] px = shareJacket.GetPixels32(level);
-			const int bins = 36;
-			var weight = new float[bins];
-			var cos = new float[bins];
-			var sin = new float[bins];
-			float colour = 0f, light = 0f;
-			foreach (Color32 c in px)
-			{
-				Color.RGBToHSV(c, out float h, out float s, out float v);
-				float chroma = s * v, w = chroma * chroma;
-				int i = Mathf.Min(bins - 1, (int)(h * bins));
-				weight[i] += w;
-				cos[i] += w * Mathf.Cos(h * 2f * Mathf.PI);
-				sin[i] += w * Mathf.Sin(h * 2f * Mathf.PI);
-				colour += chroma;
-				light += (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b) / 255f;
-			}
-			colour /= px.Length;
-			light /= px.Length;
-			float Three(float[] a, int i) => a[(i + bins - 1) % bins] + a[i] + a[(i + 1) % bins];
-			int best = 0;
-			for (int i = 1; i < bins; i++)
-			{
-				if (Three(weight, i) > Three(weight, best)) best = i;
-			}
-			if (colour > 0.006f) shareHue = Mathf.Repeat(Mathf.Atan2(Three(sin, best), Three(cos, best)) * Mathf.Rad2Deg, 360f);
-			shareColour = Mathf.Clamp01(colour / 0.06f);
-			shareBright = light > 0.8f;
 		}
 
 		/// <summary>
@@ -333,7 +179,7 @@ namespace Sekai.SLPlayer
 						int tx = Mathf.Min(x, w - tw), ty = Mathf.Min(y, h - th);
 						GL.Clear(true, true, Color.black);
 						GUI.matrix = Matrix4x4.Translate(new Vector3(-tx, -ty, 0f));
-						DrawShareCard(f, look, w, h);
+						DrawShareCard(f, look.Dark, look.Portrait, w, h);
 						tex.ReadPixels(new Rect(0f, 0f, tw, th), tx, h - ty - th, false);
 					}
 				}
@@ -359,15 +205,11 @@ namespace Sekai.SLPlayer
 		{
 			public string Title, Credit, Difficulty, When;
 			public MusicDifficulty Rank;
-			public Color DiffColor;
 			public int Level;
 
 			/// <summary>PERFECT, GREAT, GOOD, BAD, MISS.</summary>
 			public int[] Counts;
 
-			/// <summary>From the jacket: its main hue, how colourful it is (0–1), and whether it is nearly white.</summary>
-			public float Hue, Colour;
-			public bool Bright;
 			public SLStats.Play Play;
 			public SLTiming.Data Timing;
 			public List<int> Offsets;
@@ -389,7 +231,6 @@ namespace Sekai.SLPlayer
 			f.Credit = p.ChartId != null ? "自制谱面" + (m?.music != null ? " · 原曲 " + m.music.title : string.Empty) : string.IsNullOrEmpty(composer) || composer == "-" ? string.Empty : "作曲 " + composer;
 			f.Difficulty = DifficultyLabel(d);
 			f.Rank = d;
-			f.DiffColor = DifficultyColor(d);
 			f.Level = p.ChartId != null ? chart?.Level ?? 0 : m != null && m.ExistDifficulty(d) ? m.GetPlayLevelByDifficulty(d) : 0;
 			f.Counts = new[] { p.Perfect, p.Great, p.Good, p.Bad, p.Miss };
 			f.When = DateTimeOffset.FromUnixTimeMilliseconds(p.At).LocalDateTime.ToString("yyyy-MM-dd HH:mm");
@@ -402,26 +243,12 @@ namespace Sekai.SLPlayer
 				Smooth(f.Along);
 			}
 			f.JudgeCard = p.Skills != null && p.Skills.Any(id => SkillKind(Master.GetMasterSkill(id)) == "判卡");
-			f.Hue = shareHue;
-			f.Colour = shareColour;
-			f.Bright = shareBright;
 			return f;
-		}
-
-		private void DrawShareCard(CardFacts f, ShareLook look, int w, int h)
-		{
-			switch (look.Style)
-			{
-				case 1: DrawCardNotes(f, look.Dark, look.Portrait, w, h); break;
-				case 2: DrawCardLetters(f, look.Dark, look.Portrait, w, h); break;
-				case 3: DrawCardResult(f, look.Dark, look.Portrait, w, h); break;
-				default: DrawCardJacket(f, look.Dark, look.Portrait, w, h); break;
-			}
 		}
 
 		// ------------------------------------------------------------------ the dialog
 
-		/// <summary>The card's dialog over the page: the design, the picture, landscape / portrait, light / dark, save (and share on Android).</summary>
+		/// <summary>The card's dialog over the page: the picture, landscape / portrait, light / dark, save (and share on Android).</summary>
 		private void DrawShareDialog()
 		{
 			Rect full = G.Area;
@@ -441,8 +268,6 @@ namespace Sekai.SLPlayer
 				CloseShare();
 				return;
 			}
-			float titleEnd = panel.x + 20f + G.Measure("分享成绩", 16, true) + 18f;
-			int style = G.Segmented(new Rect(titleEnd, panel.y + 10f, Mathf.Min(G.SegmentedWidth(ShareStyles), panel.xMax - 60f - titleEnd), 32f), ShareStyles, shareLook.Style, 13);
 			const float barH = 56f;
 			Rect view = new Rect(panel.x + 16f, panel.y + 52f, panel.width - 32f, panel.height - 52f - barH - 8f);
 			if (shareCard != null)
@@ -461,14 +286,12 @@ namespace Sekai.SLPlayer
 			int layout = G.Segmented(seg, layouts, shareLook.Portrait ? 1 : 0, 13);
 			int theme = G.Segmented(new Rect(seg.xMax + 10f, seg.y, G.SegmentedWidth(themes), seg.height), themes, shareLook.Dark ? 1 : 0, 13);
 			ShareLook next = shareLook;
-			if (style >= 0) next.Style = style;
 			if (layout >= 0) next.Portrait = layout == 1;
 			if (theme >= 0) next.Dark = theme == 1;
 			if (!next.Equals(shareLook))
 			{
 				shareLook = next;
 				shareDirty = true;
-				PlayerPrefs.SetInt(PrefShareStyle, next.Style);
 				PlayerPrefs.SetInt(PrefShareDark, next.Dark ? 1 : 0);
 				PlayerPrefs.SetInt(PrefSharePortrait, next.Portrait ? 1 : 0);
 				PlayerPrefs.Save();
@@ -488,7 +311,7 @@ namespace Sekai.SLPlayer
 		}
 
 		private string ShareFileName(SLStats.Play p) =>
-			$"SekaiSL-{p.Key.Replace(':', '-')}-{DateTimeOffset.FromUnixTimeMilliseconds(p.At).LocalDateTime:yyyyMMdd-HHmm}-{ShareStyles[shareLook.Style]}-{(shareLook.Dark ? "暗" : "亮")}-{(shareLook.Portrait ? "竖" : "横")}.png";
+			$"SekaiSL-{p.Key.Replace(':', '-')}-{DateTimeOffset.FromUnixTimeMilliseconds(p.At).LocalDateTime:yyyyMMdd-HHmm}-{(shareLook.Dark ? "暗" : "亮")}-{(shareLook.Portrait ? "竖" : "横")}.png";
 
 		private void SaveShareCard(bool share)
 		{
