@@ -145,12 +145,18 @@ namespace Sekai.SLPlayer
 		public static async UniTask PrepareLiveAsync(int musicId, int vocalId, string difficulty, Action<string, float> onProgress, CancellationToken ct)
 		{
 			await SLSongs.PrepareAsync(musicId, ct);
+			await DownloadAsync(LiveBundles(musicId, vocalId, difficulty), onProgress, ct);
+		}
+
+		/// <summary>What a live of this song loads, all in all (without dependencies). Nothing starts.</summary>
+		public static List<string> LiveBundles(int musicId, int vocalId, string difficulty)
+		{
 			var names = new List<string> { MenuSoundBundle, AssetBundleNames.GetLiveMusicScoreName(musicId.ToString("0000") + "_01") };
 			names.AddRange(LiveLookBundles());
 			try
 			{
 				var boot = new FreeLiveBootData(musicId, difficulty, vocalId, SLMock.DeckId, LivePlayMode.Free, LiveMusicData.CollaborationModeState.Off);
-				boot.LiveEventData = SkillLottery(false);
+				boot.LiveEventData = SkillLottery(false, false);
 				boot.LiveScoreMode = LiveScoreMode.Normal;
 				boot.SetLiveMode(LiveSettingData.LiveModeType.Low);
 				names.AddRange(BootAssetUtility.GetPrePreDownloadAssetBundleNameList(boot));
@@ -162,7 +168,7 @@ namespace Sekai.SLPlayer
 				// The live's own loading screen still downloads its list.
 				Debug.LogException(ex);
 			}
-			await DownloadAsync(names, onProgress, ct);
+			return names;
 		}
 
 		/// <summary>What the editor loads synchronously: the song's charts and audio, its jacket, the 2D background, the note / effect / sound bundles.</summary>
@@ -198,6 +204,9 @@ namespace Sekai.SLPlayer
 			yield return Sekai.Live.LiveConfig.ResultBundleName;
 			yield return Sekai.Live.LiveConfig.CutinBundleName;
 		}
+
+		/// <summary>The skin, effects and sounds as they are set: they belong to every song's files.</summary>
+		public static string LookKey() => string.Join("|", LiveLookBundles());
 
 		private static async UniTask DownloadAsync(List<string> names, Action<string, float> onProgress, CancellationToken ct)
 		{
@@ -335,14 +344,14 @@ namespace Sekai.SLPlayer
 		/// What the server's live start sends for a solo live (its "skills", read by LiveEventData): the five members' skills in
 		/// a random order, then the leader's as the sixth (the encore). No combo cut-ins.
 		/// </summary>
-		private static LiveEventData SkillLottery(bool auto)
+		private static LiveEventData SkillLottery(bool auto, bool starting = true)
 		{
 			int[] cards = SLMock.DeckCardIds;
 			if (cards.Length == 0) return new LiveEventData();
 			var random = new System.Random();
 			// 重放: the recorded order.
 			List<int> order = SLReplay.Order(cards) ?? cards.OrderBy(_ => random.Next()).Append(cards[0]).ToList();
-			SLReplay.LiveStarting(Auto, order);
+			if (starting) SLReplay.LiveStarting(Auto, order);
 			try
 			{
 				return new LiveEventData(order.Select((id, i) => new IngameLotterySkill { seq = i + 1, cardId = id }).ToArray(), SLMock.DeckId, auto);

@@ -21,7 +21,7 @@ namespace Sekai.SLPlayer
 		{
 			SLDeck.Settings set = SLDeck.Current;
 			col.Take(10f, 0f);
-			Heading(col.Take(24f, 8f), "卡组", "综合力和技能直接设，不用选角色");
+			Heading(col.Take(24f, 8f), "卡组", "直接设定综合力和技能，无需选择角色");
 
 			Rect r = col.Take(44f, 2f);
 			float labelWidth = Mathf.Min(120f, r.width * 0.4f);
@@ -38,13 +38,13 @@ namespace Sekai.SLPlayer
 			}
 			G.Line(col.Take(18f, 10f), set.Power > 0
 				? $"分数按综合力 {Mathf.Clamp(set.Power, SLDeck.MinPower, SLDeck.MaxPower):N0} 计算（{SLDeck.MinPower:N0}–{SLDeck.MaxPower:N0}）"
-				: "留空 = 卡组本身的综合力（五张满养成的 4 星卡）", 12, G.TextFaint);
+				: "留空则使用卡组本身的综合力（5 张满养成的 4 星卡）", 12, G.TextFaint);
 
 			for (int i = 0; i < SLDeck.Members; i++)
 			{
 				DrawDeckMember(ref col, set, i);
 			}
-			G.Line(col.Take(18f, 4f), "每个技能放一张有这个技能的卡；和成员有关的技能（同组合人数、角色等级等）按放进去的卡计算", 12, G.TextFaint);
+			G.Line(col.Take(18f, 4f), "每个技能对应放入一张拥有该技能的卡牌；与成员相关的技能（同组合人数、角色等级等）按放入的卡牌计算", 12, G.TextFaint);
 			if (set.Power > 0 || set.Skills.Any(s => s != 0) || set.Levels.Any(l => l != 0))
 			{
 				Rect reset = col.Take(G.ControlHeight, 6f);

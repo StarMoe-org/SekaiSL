@@ -41,13 +41,19 @@ namespace Sekai.SLPlayer
 				handler.compressed = false;
 				UnityWebRequestAsyncOperation op = request.SendWebRequest();
 				while (!op.isDone) await UniTask.Yield(PlayerLoopTiming.Update, ct);
-				if (request.result != UnityWebRequest.Result.Success) throw new SLCharts.ImportException("音频读不了：" + request.error);
+				if (request.result != UnityWebRequest.Result.Success)
+				{
+					// The request's own (English) text stays in the log. Not through ReSekaiErrors: for a local file it says
+					// "Cannot connect to destination host", which would be told as a network problem.
+					Debug.LogWarning("[SekaiSL] audio " + source + ": " + request.error);
+					throw new SLCharts.ImportException("无法读取音频文件，请确认文件存在且为 mp3、ogg 或 wav 格式");
+				}
 				AudioClip clip = handler.audioClip;
-				if (clip == null) throw new SLCharts.ImportException("音频读不了");
+				if (clip == null) throw new SLCharts.ImportException("无法读取音频");
 				try
 				{
 					while (clip.loadState == AudioDataLoadState.Loading) await UniTask.Yield(PlayerLoopTiming.Update, ct);
-					if (clip.samples <= 0 || clip.channels <= 0 || clip.frequency < 8000) throw new SLCharts.ImportException("音频读不了，换成 mp3、ogg 或 wav 再试");
+					if (clip.samples <= 0 || clip.channels <= 0 || clip.frequency < 8000) throw new SLCharts.ImportException("无法读取音频，请换用 mp3、ogg 或 wav 格式后重试");
 					if (clip.length > MaxSeconds) throw new SLCharts.ImportException("音频太长（最多 20 分钟）");
 					byte[] adx = await EncodeAsync(clip, lead, progress, ct);
 					File.WriteAllBytes(target + ".tmp", adx);
@@ -77,7 +83,7 @@ namespace Sekai.SLPlayer
 		}
 
 		public static string Unreadable(SLPack.Media m) =>
-			(m == SLPack.Media.M4a ? "m4a" : m == SLPack.Media.Flac ? "flac" : "这种") + " 音频读不了，换成 mp3、ogg 或 wav 再试";
+			"无法读取" + (m == SLPack.Media.M4a ? " m4a 音频" : m == SLPack.Media.Flac ? " flac 音频" : "此格式的音频") + "，请换用 mp3、ogg 或 wav 格式后重试";
 
 		private static async UniTask<byte[]> EncodeAsync(AudioClip clip, float lead, Action<float> progress, CancellationToken ct)
 		{
@@ -95,7 +101,7 @@ namespace Sekai.SLPlayer
 			{
 				int n = Math.Min(block, clip.samples - at);
 				if (n < block) read = new float[n * from];
-				if (!clip.GetData(read, at)) throw new SLCharts.ImportException("音频读不了");
+				if (!clip.GetData(read, at)) throw new SLCharts.ImportException("无法读取音频");
 				int count = n / step;
 				for (int i = 0; i < count; i++)
 				{

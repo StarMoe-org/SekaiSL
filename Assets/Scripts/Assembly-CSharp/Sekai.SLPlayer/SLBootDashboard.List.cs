@@ -21,7 +21,7 @@ namespace Sekai.SLPlayer
 
 		private static readonly string[] UnitTips =
 		{
-			null, "收藏的歌", "VIRTUAL SINGER", "Leo/need", "MORE MORE JUMP!", "Vivid BAD SQUAD", "Wonderlands×Showtime", "25时，Nightcord见。", null, "自己导入或新建的歌"
+			null, "已收藏的歌曲", "VIRTUAL SINGER", "Leo/need", "MORE MORE JUMP!", "Vivid BAD SQUAD", "Wonderlands×Showtime", "25时，Nightcord见。", null, "自行导入或新建的歌曲"
 		};
 
 		private static readonly MusicTag[] UnitTags =
@@ -31,17 +31,30 @@ namespace Sekai.SLPlayer
 
 		private const int UnitFavorites = 1, UnitOwn = 9;
 
-		// The game's filter dialog (MusicSelectFilterDialog), and 玩过 / 没玩过.
-		private static readonly string[] ClearLabels = { "全部", "玩过", "没玩过", "没 FC", "没 AP", "没到 S" };
+		// The game's filter dialog (MusicSelectFilterDialog), and 已玩 / 未玩.
+		private static readonly string[] ClearLabels = { "全部", "已玩", "未玩", "未 FC", "未 AP", "未达 S" };
 		private static readonly string[] KindLabels = { "全部", "书下曲", "有 APPEND", "有约稿谱面" };
-		private static readonly string[] MvLabels = { "3D MV", "2D MV", "原版 MV", "没有 MV" };
+		private static readonly string[] MvLabels = { "3D MV", "2D MV", "原版 MV", "无 MV" };
 
-		// The game's orders (MusicSelectSortDialog), and 最近演奏 / ID. The saved number is the place in SortLabels.
-		private static readonly string[] SortLabels = { "新歌在前", "等级", "最近演奏", "ID", "歌名", "最高分" };
+		// The game's orders (MusicSelectSortDialog), and 最近演奏 / 编号. The saved number is the place in SortLabels.
+		private static readonly string[] SortLabels = { "新歌在前", "等级", "最近演奏", "编号", "歌名", "最高分" };
+
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+		/// <summary>The own songs' empty list: a Mac cannot make a song (no file dialog for its audio), only import a pack.</summary>
+		private const string OwnSongsEmpty = "暂无自制歌曲：可在「我的谱面」中导入歌曲包（Mac 版暂不支持新建歌曲）";
+#else
+		private const string OwnSongsEmpty = "暂无自制歌曲：可在「我的谱面」中导入歌曲包，或新建歌曲";
+#endif
+
 		private static readonly int[] SortShown = { 0, 4, 1, 5, 2, 3 };
 		private const int SortLevel = 1, SortRecent = 2, SortId = 3, SortTitle = 4, SortScore = 5;
 
-		private int listUnit, listClear, listKind, listMv;
+		private const string PrefListSaved = "SL_LIST_SAVED";
+
+		/// <summary>下载状态 of the filter.</summary>
+		private static readonly string[] SavedLabels = { "全部", "已下载", "未下载" };
+
+		private int listUnit, listClear, listKind, listMv, listSaved;
 		private int listSort = -1;
 		private HashSet<int>[] unitSongs;
 
@@ -49,7 +62,7 @@ namespace Sekai.SLPlayer
 		private Vector2 filterScroll;
 		private float filterHeight = 420f;
 
-		private bool ListFiltered => listClear != 0 || listKind != 0 || listMv != 0;
+		private bool ListFiltered => listClear != 0 || listKind != 0 || listMv != 0 || listSaved != 0;
 
 		private void LoadListPicks()
 		{
@@ -58,6 +71,7 @@ namespace Sekai.SLPlayer
 			listUnit = Pick(PrefListUnit, UnitLabels.Length);
 			listClear = Pick(PrefListClear, ClearLabels.Length);
 			listKind = Pick(PrefListKind, KindLabels.Length);
+			listSaved = launcher.Downloads != null ? Pick(PrefListSaved, SavedLabels.Length) : 0;
 			listMv = SLAndroidFiles.CanOpenMv ? Pick(PrefListMv, 1 << MvLabels.Length) : 0;
 			listSort = Pick(PrefListSort, SortLabels.Length);
 		}
@@ -67,6 +81,7 @@ namespace Sekai.SLPlayer
 			PlayerPrefs.SetInt(PrefListUnit, listUnit);
 			PlayerPrefs.SetInt(PrefListClear, listClear);
 			PlayerPrefs.SetInt(PrefListKind, listKind);
+			PlayerPrefs.SetInt(PrefListSaved, listSaved);
 			PlayerPrefs.SetInt(PrefListMv, listMv);
 			PlayerPrefs.SetInt(PrefListSort, listSort);
 			PlayerPrefs.Save();
@@ -94,7 +109,7 @@ namespace Sekai.SLPlayer
 				filterOpen = true;
 				filterScroll = Vector2.zero;
 			}
-			if (G.Button(random, "随机", ReSekaiIcon.None, G.Look.Panel, false, "从下面的列表里随机选一首有 " + DifficultyLabel(difficulty) + " 的歌", null, 14) && !launcher.Busy) PickRandom();
+			if (G.Button(random, "随机", ReSekaiIcon.None, G.Look.Panel, false, "从下方列表中随机选择一首含 " + DifficultyLabel(difficulty) + " 难度的歌曲", null, 14) && !launcher.Busy) PickRandom();
 			int unit = WrappedSegmented(ref col, UnitLabels, listUnit, 12, UnitTips, G.SegmentedHeight, compact ? 8f : 10f);
 			if (unit >= 0 && unit != listUnit)
 			{
@@ -102,7 +117,7 @@ namespace Sekai.SLPlayer
 				SaveListPicks();
 			}
 
-			string picks = search + "|" + listUnit + "|" + listClear + "|" + listKind + "|" + listMv + "|" + listSort + "|";
+			string picks = search + "|" + listUnit + "|" + listClear + "|" + listKind + "|" + listMv + "|" + listSort + "|" + (listSaved != 0 ? listSaved + ":" + ReSekaiDownloads.Version : string.Empty) + "|";
 			string key = picks + difficulty + "|" + SLFavorites.Version + "|" + SLNames.Version + "|" + SLStats.All.Count + "|" + musics.Count;
 			if (shownFor != key)
 			{
@@ -124,7 +139,7 @@ namespace Sekai.SLPlayer
 			if (shown.Count == 0)
 			{
 				bool narrowed = ListFiltered || listUnit != 0;
-				Message(view, ready ? listUnit == UnitOwn && search.Length == 0 && !ListFiltered ? "还没有自制的歌：在「我的谱面」里导入歌曲包，或新建歌曲" : narrowed ? "没有符合的歌曲，看看筛选条件" : "没有符合的歌曲" : launcher.Busy ? "正在同步…" : "还没有歌曲数据");
+				Message(view, ready ? listUnit == UnitOwn && search.Length == 0 && !ListFiltered ? OwnSongsEmpty : narrowed ? "没有符合条件的歌曲，请检查筛选条件" : "没有符合条件的歌曲" : launcher.Busy ? "正在同步…" : "暂无歌曲数据");
 			}
 			else if (spinId != 0)
 			{
@@ -194,6 +209,19 @@ namespace Sekai.SLPlayer
 				ReSekaiIcons.Draw(new Rect(end - 16f, row.center.y - 8f, 16f, 16f), ReSekaiIcon.StarFilled, G.KeyColor, 14f);
 				end -= 20f;
 			}
+			// The download's mark left of the star; in a narrow list on the jacket's corner, the title needs the room.
+			ReSekaiDownloads.Item saved = launcher.Downloads != null ? ReSekaiDownloads.Find(SLDownloads.Song, m.id.ToString()) : null;
+			if (saved != null && saved.State != ReSekaiDownloads.State.None)
+			{
+				if (end - row.x - 108f < 170f)
+				{
+					// A ring, so that it stands out on a white jacket too.
+					G.Dot(row.x + 88f, row.center.y + 13f, 11f, G.Hairline);
+					G.Dot(row.x + 88f, row.center.y + 13f, 10f, G.PanelColor);
+					ReSekaiDownloadsPage.Mark(new Rect(row.x + 79f, row.center.y + 4f, 18f, 18f), saved);
+				}
+				else if (ReSekaiDownloadsPage.Mark(new Rect(end - 17f, row.center.y - 9f, 18f, 18f), saved)) end -= 22f;
+			}
 
 			// Under the title: what the search found, when that is not a name shown here; else the Chinese title.
 			string under = hits.TryGetValue(m.id, out SLNames.Hit hit) && hit.Why != null ? hit.Why : SLNames.Chinese(m);
@@ -233,7 +261,8 @@ namespace Sekai.SLPlayer
 		/// <summary>The longest hint of the song search that fits a field this wide (with the search icon in it).</summary>
 		private static string SearchHint(float fieldWidth)
 		{
-			const string longHint = "搜歌名、译名、别名、作者、ID", shortHint = "歌名、别名、作者、ID";
+			// 编号, as the other apps' search boxes say it (the sort chip and the song page say 编号 / No. too).
+			const string longHint = "搜索歌名、译名、别名、作者、编号", shortHint = "歌名、别名、作者、编号";
 			float room = fieldWidth - 56f;
 			return G.Measure(longHint, 14) <= room ? longHint : G.Measure(shortHint, 14) <= room ? shortHint : "搜索";
 		}
@@ -297,6 +326,11 @@ namespace Sekai.SLPlayer
 				break;
 			}
 			if (listMv != 0) list = list.Where(m => (listMv & MvKinds(m)) != 0);
+			if (listSaved != 0)
+			{
+				var saved = new HashSet<string>(ReSekaiDownloads.Downloaded.Select(i => i.key));
+				list = list.Where(m => (SLSongs.IsOwn(m.id) || saved.Contains(m.id.ToString())) == (listSaved == 1));
+			}
 
 			switch (listSort)
 			{
@@ -363,7 +397,7 @@ namespace Sekai.SLPlayer
 				listSort = SortShown[picked];
 				changed = true;
 			}
-			picked = Chips(ref col, compact, "完成情况", "没 FC、没 AP、没到 S 看 " + DifficultyLabel(difficulty), ClearLabels, i => i == listClear);
+			picked = Chips(ref col, compact, "完成情况", "未 FC、未 AP、未达 S 以 " + DifficultyLabel(difficulty) + " 为准", ClearLabels, i => i == listClear);
 			if (picked >= 0)
 			{
 				listClear = picked;
@@ -375,9 +409,15 @@ namespace Sekai.SLPlayer
 				listKind = picked;
 				changed = true;
 			}
+			picked = launcher.Downloads == null ? -1 : Chips(ref col, compact, "下载状态", null, SavedLabels, i => i == listSaved);
+			if (picked >= 0)
+			{
+				listSaved = picked;
+				changed = true;
+			}
 			if (SLAndroidFiles.CanOpenMv)
 			{
-				picked = Chips(ref col, compact, "MV", "可以多选", MvLabels, i => (listMv & (1 << i)) != 0);
+				picked = Chips(ref col, compact, "MV", "可多选", MvLabels, i => (listMv & (1 << i)) != 0);
 				if (picked >= 0)
 				{
 					listMv ^= 1 << picked;
@@ -395,7 +435,7 @@ namespace Sekai.SLPlayer
 			GUI.enabled = was && (ListFiltered || listSort != 0);
 			if (G.Button(row.FromRight(80f, 40f), "重置", ReSekaiIcon.None, G.Look.Line, false, null, null, 14))
 			{
-				listClear = listKind = listMv = listSort = 0;
+				listClear = listKind = listMv = listSort = listSaved = 0;
 				changed = true;
 			}
 			GUI.enabled = was;
@@ -454,7 +494,7 @@ namespace Sekai.SLPlayer
 			if (from.Count > 1) from.RemoveAll(m => m.id == musicId);
 			if (from.Count == 0)
 			{
-				launcher.Say(shown.Count == 0 ? "列表里没有歌" : "列表里没有 " + DifficultyLabel(difficulty) + " 难度的歌");
+				launcher.Say(shown.Count == 0 ? "列表中没有歌曲" : "列表中没有 " + DifficultyLabel(difficulty) + " 难度的歌曲");
 				return;
 			}
 			spinId = from[UnityEngine.Random.Range(0, from.Count)].id;

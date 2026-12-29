@@ -142,11 +142,7 @@ namespace Sekai.SLPlayer
 		public static void OpenFolder(string path)
 		{
 			Directory.CreateDirectory(path);
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-			Application.OpenURL(new Uri(path).AbsoluteUri); // the folder is in "Application Support": macOS opens no address with a space in it
-#else
-			Application.OpenURL("file:///" + path.Replace('\\', '/'));
-#endif
+			Application.OpenURL(ReSekai.ReSekaiPaths.FolderUrl(path));
 		}
 	}
 }

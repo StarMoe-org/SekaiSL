@@ -240,7 +240,7 @@ namespace Sekai.SLPlayer
 			List<SLStats.Entry> all = SLStats.Entries;
 			if (all.Count == 0)
 			{
-				Message(view, "还没有成绩：完成一次演奏（不算自动演奏）就会记在这里");
+				Message(view, "暂无成绩：完成一次演奏（自动演奏除外）后将记录在此");
 				return;
 			}
 			int rows = all.Count + 1;
@@ -289,7 +289,7 @@ namespace Sekai.SLPlayer
 			{
 				float bw = G.ButtonWidth("导出", ReSekaiIcon.Upload, 13, 30f);
 				if (G.Button(new Rect(width - bw, 0f, bw, 30f), "导出", ReSekaiIcon.Upload, G.Look.Outline, false,
-					"把这一页的演奏记录（含每个音符的偏差）存成 JSON，给别的程序或 AI 分析", null, 13))
+					"将本页的演奏记录（含每个音符的偏差）保存为 JSON，供其他程序或 AI 分析", null, 13))
 				{
 					ExportStats(e?.Key);
 				}
@@ -333,7 +333,18 @@ namespace Sekai.SLPlayer
 		private void ExportStats(string key)
 		{
 			string name = "SekaiSL-统计-" + (key == null ? "全部" : key.Replace(':', '-')) + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".json";
-			string path = SLFileDialog.Supported ? SLFileDialog.SaveJson(name, "导出统计") : SLCharts.FreeExportPath(name);
+			string path;
+			try
+			{
+				path = SLFileDialog.Supported ? SLFileDialog.SaveJson(name, "导出统计") : SLCharts.FreeExportPath(name);
+			}
+			catch (Exception ex)
+			{
+				// The export folder could not be made (on a Mac it is in the user's Documents now).
+				Debug.LogException(ex);
+				launcher.Status = "导出失败：" + SLCharts.Reason(ex);
+				return;
+			}
 			if (path == null) return;
 			string error = null;
 			try
@@ -344,10 +355,13 @@ namespace Sekai.SLPlayer
 			catch (Exception ex)
 			{
 				Debug.LogException(ex);
-				error = "导出失败：" + ex.Message;
+				error = "导出失败：" + SLCharts.Reason(ex);
 			}
 			launcher.Status = error ?? "已导出：" + path;
+			// A Mac only says where the file went: opening the folder brought the Finder to the front after every export.
+#if !(UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX)
 			if (error == null && !SLFileDialog.Supported && !SLAndroidFiles.Active) SLFileDialog.OpenFolder(SLCharts.ExportDir);
+#endif
 		}
 
 		private void DrawStatsOverview(ref G.Column col)
@@ -356,7 +370,7 @@ namespace Sekai.SLPlayer
 			Heading(col.Take(24f, 10f), "总览", null);
 			if (plays.Count == 0)
 			{
-				G.Line(col.Take(22f, 8f), "还没有成绩", 14, G.TextDim);
+				G.Line(col.Take(22f, 8f), "暂无成绩", 14, G.TextDim);
 				return;
 			}
 			StatsData d = Data(null);
@@ -366,7 +380,7 @@ namespace Sekai.SLPlayer
 				("演奏", plays.Count + " 次", $"{SLStats.Entries.Count} 个谱面 · 从 {DateTimeOffset.FromUnixTimeMilliseconds(plays[0].At).LocalDateTime:yyyy-MM-dd}"),
 				("物量", notes.ToString("N0"), $"FC {plays.Count(p => p.FullCombo)} 次 · AP {plays.Count(p => p.AllPerfect)} 次"),
 				("PERFECT 率", (notes > 0 ? (float)perfect / notes : 0f).ToString("P1"), "所有判定过的音符"));
-			DrawTimingSection(ref col, d, d.One != null ? $"{PlayName(d.One)} · {When(d.One)} 这一局的 {d.Sum.N:N0} 个音符" : $"最近 {d.Pooled.Count} 次演奏的 {d.Sum.N:N0} 个音符", null);
+			DrawTimingSection(ref col, d, d.One != null ? $"{PlayName(d.One)} · {When(d.One)} 本局的 {d.Sum.N:N0} 个音符" : $"最近 {d.Pooled.Count} 次演奏的 {d.Sum.N:N0} 个音符", null);
 
 			Heading(col.Take(24f, 10f), "各难度", null);
 			foreach (MusicDifficulty diff in StatsDifficulties)
@@ -385,7 +399,7 @@ namespace Sekai.SLPlayer
 			List<SLStats.Play> recent = plays.Skip(Math.Max(0, plays.Count - StatsTrendPlays)).ToList();
 			DrawRateSection(ref col, recent, "*");
 
-			Heading(col.Take(24f, 10f), "最近的演奏", "点一局看它的偏差");
+			Heading(col.Take(24f, 10f), "最近的演奏", "点击某一局查看其偏差");
 			foreach (SLStats.Play p in plays.AsEnumerable().Reverse().Take(10))
 			{
 				SLStats.Entry e = SLStats.Find(p.Key);
@@ -399,13 +413,13 @@ namespace Sekai.SLPlayer
 		{
 			string diff = DifficultyLabel(CP.TextUtility.StringToEnum(e.Difficulty, MusicDifficulty.none));
 			Heading(col.Take(24f, 10f), StatsTitle(e), diff + (e.ChartId != null ? " · 自制谱面" : string.Empty), e.ChartId == null ? ReSekaiFont.Game : ReSekaiFont.Ui);
-			G.Line(col.Take(20f, 10f), $"第一次 {DateTimeOffset.FromUnixTimeMilliseconds(e.Plays[0].At).LocalDateTime:yyyy-MM-dd HH:mm} · 最近 {Ago(e.LastAt)}"
-				+ (e.AllPerfect ? " · 打出过 ALL PERFECT" : e.FullCombo ? " · 打出过 FULL COMBO" : string.Empty), 12, G.TextDim);
+			G.Line(col.Take(20f, 10f), $"首次 {DateTimeOffset.FromUnixTimeMilliseconds(e.Plays[0].At).LocalDateTime:yyyy-MM-dd HH:mm} · 最近 {Ago(e.LastAt)}"
+				+ (e.AllPerfect ? " · 曾达成 ALL PERFECT" : e.FullCombo ? " · 曾达成 FULL COMBO" : string.Empty), 12, G.TextDim);
 			Rect go = col.Take(40f, 16f);
 			bool canPlay = e.ChartId != null ? SLCharts.Find(e.ChartId) != null : Master.GetMasterMusicAll(e.MusicId) != null;
 			bool was = GUI.enabled;
 			GUI.enabled = was && canPlay;
-			if (G.Button(new Rect(go.x, go.y, Mathf.Min(200f, go.width), go.height), e.ChartId != null ? "到我的谱面" : "到这首歌", ReSekaiIcon.ChevronRight, G.Look.Outline))
+			if (G.Button(new Rect(go.x, go.y, Mathf.Min(200f, go.width), go.height), e.ChartId != null ? "前往我的谱面" : "前往此歌曲", ReSekaiIcon.ChevronRight, G.Look.Outline))
 			{
 				if (e.ChartId != null)
 				{
@@ -425,13 +439,13 @@ namespace Sekai.SLPlayer
 			Tiles(ref col,
 				("演奏", e.Plays.Count + " 次", null),
 				("最高分", e.Best.ToString("N0"), null),
-				("离 AP 最近", bestAp.ApLoss == 0 ? "AP" : "−" + bestAp.ApLoss, bestAp.ApLoss == 0 ? "打出过 ALL PERFECT" : $"那一局离 FC {bestAp.FcLoss}"),
+				("离 AP 最近", bestAp.ApLoss == 0 ? "AP" : "−" + bestAp.ApLoss, bestAp.ApLoss == 0 ? "曾达成 ALL PERFECT" : $"该局距 FC {bestAp.FcLoss}"),
 				("平均 PERFECT 率", e.Plays.Average(p => p.PerfectRate).ToString("P1"), null));
-			DrawTimingSection(ref col, d, d.One != null ? $"{When(d.One)} 这一局" : $"最近 {d.Pooled.Count} 次演奏叠在一起", e);
+			DrawTimingSection(ref col, d, d.One != null ? $"{When(d.One)} 本局" : $"最近 {d.Pooled.Count} 次演奏叠加", e);
 
 			List<SLStats.Play> recent = e.Plays.Skip(Math.Max(0, e.Plays.Count - StatsTrendPlays)).ToList();
 			DrawRateSection(ref col, recent, e.Key);
-			Heading(col.Take(24f, 10f), "每一次", "点一局看它的偏差");
+			Heading(col.Take(24f, 10f), "每一次", "点击某一局查看其偏差");
 			foreach (SLStats.Play p in e.Plays.AsEnumerable().Reverse())
 			{
 				DrawPlayLine(ref col, p, null);
@@ -451,7 +465,7 @@ namespace Sekai.SLPlayer
 			{
 				// One play (the newest, or the one picked in the list below) or the last plays together.
 				float sw = Mathf.Min(260f, top.width * 0.58f);
-				string[] scopes = { "这一局", $"最近 {Mathf.Min(timedPlays, StatsPooledPlays)} 局叠加" };
+				string[] scopes = { "本局", $"最近 {Mathf.Min(timedPlays, StatsPooledPlays)} 局叠加" };
 				int picked = G.Segmented(new Rect(top.xMax - sw, top.y, sw, toolHeight), scopes, statsPooled ? 1 : 0, 12);
 				if (picked >= 0) statsPooled = picked == 1;
 				top.width -= sw + 10f;
@@ -459,15 +473,15 @@ namespace Sekai.SLPlayer
 			Heading(new Rect(top.x, top.y + (toolHeight - 24f) / 2f, top.width, 24f), "判定偏差", "正 = FAST，负 = LATE");
 			if (s.N == 0)
 			{
-				G.Line(col.Take(22f, 16f), "还没有可算偏差的按键：要有按下的音符（这个版本之前的演奏和自动演奏没有记录）", 13, G.TextDim);
+				G.Line(col.Take(22f, 16f), "暂无可计算偏差的按键：需要有按下的音符（此版本之前的演奏和自动演奏没有记录）", 13, G.TextDim);
 				return;
 			}
 			Tiles(ref col,
 				("平均偏差", SLTiming.Lean(s.Mean), $"95% 置信区间 ±{s.Ci95:0.0} ms"),
-				("按早的音符", s.FastN > 0 ? $"平均早 {s.FastMean:0.0} ms" : "没有", $"{s.FastN:N0} 个（{(float)s.FastN / s.N:P0}）"),
-				("按晚的音符", s.LateN > 0 ? $"平均晚 {-s.LateMean:0.0} ms" : "没有", $"{s.LateN:N0} 个（{(float)s.LateN / s.N:P0}）"),
+				("按早的音符", s.FastN > 0 ? $"平均早 {s.FastMean:0.0} ms" : "无", $"{s.FastN:N0} 个（{(float)s.FastN / s.N:P0}）"),
+				("按晚的音符", s.LateN > 0 ? $"平均晚 {-s.LateMean:0.0} ms" : "无", $"{s.LateN:N0} 个（{(float)s.LateN / s.N:P0}）"),
 				("P95 区间", s.HasP95 ? $"{s.Lo:+0;-0;0}～{s.Hi:+0;-0;0} ms" : "音符太少", $"σ {s.Sd:0.0} ms，越小越稳"));
-			G.Line(col.Take(18f, 8f), scope + $" · ±{SLTiming.JustHalfMs:0.#} ms 内算正好", 12, G.TextDim);
+			G.Line(col.Take(18f, 8f), scope + $" · ±{SLTiming.JustHalfMs:0.#} ms 内视为正好", 12, G.TextDim);
 
 			float range = OffsetRange(s);
 			// On a song's page the spread follows the time window of the chart below it: zoom in there to see one passage.
@@ -1143,8 +1157,8 @@ namespace Sekai.SLPlayer
 			const float b = 34f, gap = 6f;
 			Rect track = new Rect(r.x, r.y + 3f, r.width - 3f * b - 3f * gap, r.height - 6f);
 			float span = songView1 - songView0, center = songView0 + span / 2f;
-			if (G.Button(new Rect(track.xMax + gap, r.y, b, r.height), null, ReSekaiIcon.ZoomOut, G.Look.Panel, false, "缩小（看更长一段）")) SetSongView(d, span * 2f, center, 0.5f);
-			if (G.Button(new Rect(track.xMax + gap * 2f + b, r.y, b, r.height), null, ReSekaiIcon.ZoomIn, G.Look.Panel, false, "放大（看更短一段）")) SetSongView(d, span / 2f, center, 0.5f);
+			if (G.Button(new Rect(track.xMax + gap, r.y, b, r.height), null, ReSekaiIcon.ZoomOut, G.Look.Panel, false, "缩小（显示更长的时间段）")) SetSongView(d, span * 2f, center, 0.5f);
+			if (G.Button(new Rect(track.xMax + gap * 2f + b, r.y, b, r.height), null, ReSekaiIcon.ZoomIn, G.Look.Panel, false, "放大（显示更短的时间段）")) SetSongView(d, span / 2f, center, 0.5f);
 			if (G.Button(new Rect(track.xMax + gap * 3f + b * 2f, r.y, b, r.height), null, ReSekaiIcon.Fit, G.Look.Panel, false, "全曲")) SetSongView(d, d.End, 0f, 0f);
 
 			int id = GUIUtility.GetControlID(0x5E05, FocusType.Passive);
@@ -1331,7 +1345,7 @@ namespace Sekai.SLPlayer
 			if (k >= 0 && k < plays.Count)
 			{
 				SLStats.Play p = plays[k];
-				DrawReadout(plot, (k + 0.5f) / slots, $"{PlayCaption(p)} · PERFECT {Pct(p.PerfectRate)} · 加 GREAT {Pct(PerfectGreatRate(p))}");
+				DrawReadout(plot, (k + 0.5f) / slots, $"{PlayCaption(p)} · PERFECT {Pct(p.PerfectRate)} · 含 GREAT {Pct(PerfectGreatRate(p))}");
 			}
 		}
 
@@ -1452,11 +1466,11 @@ namespace Sekai.SLPlayer
 			if (title != null) G.Line(col.Take(18f, 0f), title, 12, G.TextDim);
 			Rect line = col.Take(24f, title != null ? 8f : 4f);
 			bool picked = !statsPooled && statsData?.One != null && statsData.One.At == p.At;
-			if (G.Button(new Rect(line.xMax - 28f, line.y, 28f, 24f), null, ReSekaiIcon.Image, G.Look.Ghost, false, "这一局的成绩图")) OpenShare(p);
+			if (G.Button(new Rect(line.xMax - 28f, line.y, 28f, 24f), null, ReSekaiIcon.Image, G.Look.Ghost, false, "本局的成绩图")) OpenShare(p);
 			line.width -= 34f;
 			if (SLReplay.Has(p.At))
 			{
-				if (G.Button(new Rect(line.xMax - 28f, line.y, 28f, 24f), null, ReSekaiIcon.Play, G.Look.Ghost, false, "重放这一局（按原来的按键再演一遍）"))
+				if (G.Button(new Rect(line.xMax - 28f, line.y, 28f, 24f), null, ReSekaiIcon.Play, G.Look.Ghost, false, "重放本局（按原局的按键重新演奏一遍）"))
 				{
 					string error = StartReplay(p);
 					if (error != null) launcher.Status = error;

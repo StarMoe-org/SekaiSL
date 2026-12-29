@@ -72,12 +72,13 @@ namespace Sekai.SLPlayer
 				counts[i] = count > 0 ? count.ToString() : null;
 			}
 			var widths = new float[n];
+			int size = 14;
 			float Measure(bool withCounts, float pad)
 			{
 				float total = gap * (n - 1);
 				for (int i = 0; i < n; i++)
 				{
-					widths[i] = G.ButtonWidth(TabNames[i], ReSekaiIcon.None, 14, r.height, withCounts ? counts[i] : null, ReSekaiIcon.None, null, tab == (Tab)i, pad);
+					widths[i] = G.ButtonWidth(TabNames[i], ReSekaiIcon.None, size, r.height, withCounts ? counts[i] : null, ReSekaiIcon.None, null, tab == (Tab)i, pad);
 					total += widths[i];
 				}
 				return total;
@@ -85,6 +86,8 @@ namespace Sekai.SLPlayer
 			bool showCounts = Measure(true, 12f) <= r.width;
 			if (!showCounts && Measure(false, 12f) > r.width)
 			{
+				// Too narrow even with the least margins: the names are set smaller (down to 11) before any of them is cut.
+				while (size > 11 && Measure(false, 6f) > r.width) size--;
 				// The least each tab needs (its name and the button's own margins), scaled to the width.
 				float least = Measure(false, 6f) - gap * (n - 1);
 				float k = (r.width - gap * (n - 1)) / Mathf.Max(1f, least);
@@ -93,7 +96,7 @@ namespace Sekai.SLPlayer
 			float x = r.x;
 			for (int i = 0; i < n; i++)
 			{
-				if (G.Button(new Rect(x, r.y, widths[i], r.height), TabNames[i], ReSekaiIcon.None, G.Look.Ghost, tab == (Tab)i, null, showCounts ? counts[i] : null, 14) && tab != (Tab)i)
+				if (G.Button(new Rect(x, r.y, widths[i], r.height), TabNames[i], ReSekaiIcon.None, G.Look.Ghost, tab == (Tab)i, null, showCounts ? counts[i] : null, size) && tab != (Tab)i)
 				{
 					tab = (Tab)i;
 					deleteArmed = null;
@@ -109,7 +112,11 @@ namespace Sekai.SLPlayer
 			List<SLCharts.Entry> all = SLCharts.All;
 			if (all.Count == 0)
 			{
-				Message(view, "还没有谱面：在歌曲页用「改编」或「新建」打开编辑器，\n或导入谱面、歌曲包，或新建一首自己的歌");
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+				Message(view, "暂无谱面：可在歌曲页通过「改编」或「新建」打开编辑器，\n或导入谱面、歌曲包（Mac 版暂不支持新建歌曲）");
+#else
+				Message(view, "暂无谱面：可在歌曲页通过「改编」或「新建」打开编辑器，\n或导入谱面、歌曲包，或新建一首自己的歌曲");
+#endif
 				return;
 			}
 			if (locateChart)
@@ -149,14 +156,30 @@ namespace Sekai.SLPlayer
 			float w = (r.width - 8f * (n - 1)) / n;
 			// Too narrow for icon and name: the names alone.
 			bool icons = G.ButtonWidth("新歌曲", ReSekaiIcon.Plus, 13, r.height) <= w;
-			if (G.Button(new Rect(r.x, r.y, w, r.height), "导入", icons ? ReSekaiIcon.Download : ReSekaiIcon.None, G.Look.Panel, false, "谱面：JSON、游戏服务器格式、SUS、USC\n带歌曲的包：OpenSekai 的 zip、UniPjsk 的 sekai"))
+			// Without a file dialog (SLFileDialog) or a system picker (SLAndroidFiles) a new song's audio cannot be chosen:
+			// 新歌曲 is disabled there. Own songs come in with their packs.
+			bool canMakeSong = SLFileDialog.Supported || SLAndroidFiles.Active;
+			const string importTip = "谱面：JSON、游戏服务器格式、SUS、USC\n带歌曲的包：OpenSekai 的 zip、UniPjsk 的 sekai";
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+			const string folderTip = "打开 文档/SekaiSL：旧版本导出的文件位于 export";
+#else
+			const string folderTip = "打开谱面所在的文件夹";
+#endif
+			if (G.Button(new Rect(r.x, r.y, w, r.height), "导入", icons ? ReSekaiIcon.Download : ReSekaiIcon.None, G.Look.Panel, false, importTip))
 			{
 				ImportChart();
 			}
-			if (G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "新歌曲", icons ? ReSekaiIcon.Plus : ReSekaiIcon.None, G.Look.Panel, false, "用自己的音频和封面新建一首歌，再给它做谱面")) OpenSongForm(null);
-			if (!SLAndroidFiles.Active && G.Button(new Rect(r.x + (w + 8f) * 2f, r.y, w, r.height), "文件夹", icons ? ReSekaiIcon.Folder : ReSekaiIcon.None, G.Look.Panel, false, "打开谱面所在的文件夹"))
+			bool was = GUI.enabled;
+			GUI.enabled = was && canMakeSong;
+			if (G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "新歌曲", icons ? ReSekaiIcon.Plus : ReSekaiIcon.None, G.Look.Panel, false, "用自己的音频和封面新建一首歌曲，再为它制作谱面")) OpenSongForm(null);
+			GUI.enabled = was;
+			if (!SLAndroidFiles.Active && G.Button(new Rect(r.x + (w + 8f) * 2f, r.y, w, r.height), "文件夹", icons ? ReSekaiIcon.Folder : ReSekaiIcon.None, G.Look.Panel, false, folderTip))
 			{
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+				SLCharts.OpenUserFolder();
+#else
 				SLFileDialog.OpenFolder(SLFileDialog.Supported ? SLCharts.Root : SLCharts.Inbox);
+#endif
 			}
 		}
 
@@ -183,12 +206,13 @@ namespace Sekai.SLPlayer
 					while ((picked = SLAndroidFiles.TakePicked()) == null) await UniTask.Delay(200, cancellationToken: ct);
 					if (picked.Length == 0)
 					{
-						launcher.Status = "没有选文件";
+						launcher.Status = "未选择文件";
 						return;
 					}
 					if (picked[0] == '!')
 					{
-						launcher.Status = "读不到这个文件：" + picked.Substring(1);
+						Debug.LogWarning("[SekaiSL] picked file: " + picked.Substring(1));
+						launcher.Status = "无法读取此文件：" + ReSekaiErrors.Describe(picked.Substring(1));
 						return;
 					}
 					await ImportFile(picked, 0, diff, true, ct);
@@ -224,7 +248,7 @@ namespace Sekai.SLPlayer
 			catch (SLCharts.NeedSongException ex)
 			{
 				keep = true;
-				launcher.Status = ex.Message + "：选一首";
+				launcher.Status = ex.Message + "，请选择对应的歌曲";
 				OpenSongPick(path, ex.Message, temporary);
 			}
 			finally
@@ -262,8 +286,8 @@ namespace Sekai.SLPlayer
 			string song = music?.music?.title ?? ("#" + e.MusicId);
 			G.Line(col.Take(20f, 4f), $"物量 {e.NoteCount} · {song}", 13, G.TextColor);
 			SLRecords.Record best = SLRecords.Get(SLRecords.ChartKey(e.Id));
-			string bestLine = best == null ? "还没有成绩" : $"最高 {best.Score:N0} · 最大连击 {best.MaxCombo}" + (best.AllPerfect ? " · ALL PERFECT" : best.FullCombo ? " · FULL COMBO" : string.Empty);
-			G.Line(col.Take(20f, 16f), $"改于 {DateTimeOffset.FromUnixTimeMilliseconds(e.UpdatedAt).LocalDateTime:yyyy-MM-dd HH:mm} · " + bestLine, 12, G.TextDim);
+			string bestLine = best == null ? "暂无成绩" : $"最高 {best.Score:N0} · 最大连击 {best.MaxCombo}" + (best.AllPerfect ? " · ALL PERFECT" : best.FullCombo ? " · FULL COMBO" : string.Empty);
+			G.Line(col.Take(20f, 16f), $"修改于 {DateTimeOffset.FromUnixTimeMilliseconds(e.UpdatedAt).LocalDateTime:yyyy-MM-dd HH:mm} · " + bestLine, 12, G.TextDim);
 			if (last != null && last.ChartId == e.Id) DrawLast(ref col);
 			DrawChartInfo(ref col, e);
 
@@ -282,7 +306,7 @@ namespace Sekai.SLPlayer
 				launcher.Status = "已复制";
 			}
 			bool armed = deleteArmed == e.Id;
-			if (G.Button(new Rect(a.x + (w + 8f) * 2f, a.y, w, a.height), armed ? "确认删除" : "删除", icons ? ReSekaiIcon.Trash : ReSekaiIcon.None, armed ? G.Look.Danger : G.Look.Panel, false, armed ? "再点一次删除这个谱面" : null))
+			if (G.Button(new Rect(a.x + (w + 8f) * 2f, a.y, w, a.height), armed ? "确认删除" : "删除", icons ? ReSekaiIcon.Trash : ReSekaiIcon.None, armed ? G.Look.Danger : G.Look.Panel, false, armed ? "再次点击以删除此谱面" : null))
 			{
 				if (!armed)
 				{
@@ -298,16 +322,16 @@ namespace Sekai.SLPlayer
 				}
 			}
 			bool own = SLSongs.IsOwn(e.MusicId);
-			Heading(col.Take(24f, 10f), "导出", own ? "歌曲包带音频和封面，发给别人就能玩" : "只有谱面，不带游戏的音频和封面");
+			Heading(col.Take(24f, 10f), "导出", own ? "歌曲包包含音频和封面，分享给他人即可游玩" : "仅含谱面，不含游戏的音频和封面");
 			string[] labels = { "JSON", "服务器格式", "SUS", "USC", "歌曲包（zip）", "UniPjsk（sekai）" };
 			string[] tips =
 			{
-				"游戏谱面编辑器的 JSON（MusicScoreMakerData），导入回来完全一样",
-				"同一份 JSON，按游戏服务器存放的方式 gzip 再 base64",
-				"游戏自己的谱面格式，游戏的解析器读回来是同一份谱面",
+				"游戏谱面编辑器的 JSON（MusicScoreMakerData），重新导入后完全一致",
+				"同一份 JSON，按游戏服务器的存储方式先 gzip 再 base64",
+				"游戏自身的谱面格式，经游戏解析器读取后与原谱面一致",
 				"社区谱面格式（Sonolus、MikuMikuWorld 等）",
-				own ? "OpenSekai 的歌曲包：谱面、音频、封面和歌曲信息，OpenSekai、UniPjsk 和 SekaiSL 都能导入" : "歌曲包要带音频，只有自制的歌能导出",
-				own ? "UniPjsk 的工程文件，谱面、音频、封面都在里面" : "UniPjsk 的工程文件（不带音频，要在 UniPjsk 里自己加）"
+				own ? "OpenSekai 的歌曲包：谱面、音频、封面和歌曲信息，OpenSekai、UniPjsk 和 SekaiSL 均可导入" : "歌曲包须包含音频，仅自制歌曲可导出",
+				own ? "UniPjsk 的工程文件，包含谱面、音频和封面" : "UniPjsk 的工程文件（不含音频，需在 UniPjsk 中自行添加）"
 			};
 			// What has the whole song in it first, where there is one.
 			int[] order = own ? new[] { 4, 5, 0, 1, 2, 3 } : new[] { 0, 1, 2, 3, 5 };
@@ -337,13 +361,24 @@ namespace Sekai.SLPlayer
 			if (source.StartsWith("official:", StringComparison.Ordinal)) return "改编自官方谱面";
 			if (source.StartsWith("import:", StringComparison.Ordinal)) return "导入：" + source.Substring(7);
 			if (source.StartsWith("copy:", StringComparison.Ordinal)) return "复制";
-			return "自己新建";
+			return "自行新建";
 		}
 
 		private void ExportChart(SLCharts.Entry e, SLCharts.Format format)
 		{
 			string name = SLCharts.ExportFileName(e, format);
-			string path = SLFileDialog.Supported ? SLFileDialog.SaveChart(name, format) : SLCharts.FreeExportPath(name);
+			string path;
+			try
+			{
+				path = SLFileDialog.Supported ? SLFileDialog.SaveChart(name, format) : SLCharts.FreeExportPath(name);
+			}
+			catch (Exception ex)
+			{
+				// The export folder could not be made (on a Mac it is in the user's Documents now).
+				Debug.LogException(ex);
+				launcher.Status = "导出失败：" + SLCharts.Reason(ex);
+				return;
+			}
 			if (path == null) return;
 			var warnings = new List<string>();
 			string error = SLCharts.Export(e, path, format, warnings);
@@ -358,11 +393,16 @@ namespace Sekai.SLPlayer
 				}
 				catch (Exception ex)
 				{
-					error = "导出到“下载”文件夹失败，文件留在 " + path + "：" + ex.Message;
+					Debug.LogException(ex);
+					error = "导出到“下载”文件夹失败，文件保留在 " + path + "：" + SLCharts.Reason(ex);
 				}
 			}
 			launcher.Status = error ?? "已导出：" + path + (warnings.Count > 0 ? "（" + string.Join("；", warnings.Take(3)) + "）" : string.Empty);
+			// A Mac only says where the file went (above): opening the folder brought the Finder to the front after every
+			// export. Its 文件夹 button opens Documents/SekaiSL.
+#if !(UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX)
 			if (error == null && !SLFileDialog.Supported && !SLAndroidFiles.Active) SLFileDialog.OpenFolder(SLCharts.ExportDir);
+#endif
 		}
 
 		private void DrawChartPlay(Rect r, SLCharts.Entry e, bool compact)
@@ -412,12 +452,12 @@ namespace Sekai.SLPlayer
 		private static float DrawAutoButtons(Rect play, float autoWidth, float perfectWidth, Action<bool> run)
 		{
 			Rect auto = new Rect(play.x - 10f - autoWidth, play.y, autoWidth, play.height);
-			if (G.Button(auto, "自动演奏", ReSekaiIcon.None, G.Look.Panel, false, "游戏的 AUTO：判定显示 AUTO、分数打折，看谱面用", null, 14))
+			if (G.Button(auto, "自动演奏", ReSekaiIcon.None, G.Look.Panel, false, "游戏的 AUTO：判定显示为 AUTO，分数打折，用于查看谱面", null, 14))
 			{
 				run(false);
 			}
 			Rect perfect = new Rect(auto.x - 10f - perfectWidth, play.y, perfectWidth, play.height);
-			if (G.Button(perfect, "完美演奏", ReSekaiIcon.None, G.Look.Panel, false, "自动演奏，但每个音符都像正点按下：全 PERFECT，正常计分和技能（不计成绩）", null, 14))
+			if (G.Button(perfect, "完美演奏", ReSekaiIcon.None, G.Look.Panel, false, "自动演奏，但每个音符均按正点按下处理：全部 PERFECT，正常计分并发动技能（不计成绩）", null, 14))
 			{
 				run(true);
 			}
@@ -427,13 +467,13 @@ namespace Sekai.SLPlayer
 		/// <summary>Plays a library chart. Returns an error message, or null when the live is on its way.</summary>
 		public string PlayChart(SLCharts.Entry e, bool auto, bool perfect = false)
 		{
-			if (launcher.Busy || !ready) return "还在同步或下载，稍后再试";
+			if (launcher.Busy || !ready) return launcher.Busy ? "正在处理其他任务，请稍后再试" : "数据尚未同步完成，请稍后再试";
 			MasterMusicAll music = Master.GetMasterMusicAll(e.MusicId);
 			if (music == null) return $"谱面用的歌曲（编号 {e.MusicId}）不在当前游戏数据里";
 			if (e.VocalId == 0 || (music.musicVocals ?? new MasterMusicVocal[0]).All(v => v.id != e.VocalId))
 			{
 				MasterMusicVocal vocal = (music.musicVocals ?? new MasterMusicVocal[0]).OrderBy(v => v.seq).FirstOrDefault();
-				if (vocal == null) return "这首歌没有演唱版本";
+				if (vocal == null) return "此歌曲没有演唱版本";
 				e.VocalId = vocal.id;
 			}
 			StartLive(e.MusicId, e.VocalId, string.IsNullOrEmpty(e.Difficulty) || e.Difficulty == "none" ? "master" : e.Difficulty, () => SLLaunch.RequestPlayChart(e, auto, perfect));
@@ -454,11 +494,11 @@ namespace Sekai.SLPlayer
 		/// <summary>重放 a play of the statistics: downloads like a live, then plays its recording. Returns an error or null.</summary>
 		public string StartReplay(SLStats.Play p)
 		{
-			if (launcher.Busy) return "正在忙，稍后再试";
+			if (launcher.Busy) return "正在处理其他任务，请稍后再试";
 			SLReplay.Recording r = SLReplay.Load(p.At);
-			if (r == null) return $"这一局没有重放（只留最近 {SLReplay.Keep} 局，录制之前的版本也没有）";
+			if (r == null) return $"本局没有重放数据（仅保留最近 {SLReplay.Keep} 局；加入重放功能之前的演奏没有记录）";
 			SLCharts.Entry chart = r.Head.ChartId != null ? SLCharts.Find(r.Head.ChartId) : null;
-			if (r.Head.ChartId != null && chart == null) return "这一局的谱面已经删除了";
+			if (r.Head.ChartId != null && chart == null) return "本局的谱面已被删除";
 			StartLive(r.Head.MusicId, r.Head.VocalId, r.Head.Difficulty, () => SLLaunch.RequestReplay(r, chart));
 			return null;
 		}
@@ -466,7 +506,7 @@ namespace Sekai.SLPlayer
 		/// <summary>Downloads what the editor loads synchronously, then opens it (SLLaunch.OpenEditor). Returns an error or null.</summary>
 		public string OpenEditor(SLCharts.Entry chart, int musicId, string difficulty, int vocalId)
 		{
-			if (launcher.Busy) return "正在忙，稍后再试";
+			if (launcher.Busy) return "正在处理其他任务，请稍后再试";
 			int song = chart?.MusicId ?? musicId;
 			int vocal = SLCharts.ValidVocal(song, chart?.VocalId ?? vocalId);
 			launcher.Run("打开编辑器", false, async ct =>
@@ -485,7 +525,7 @@ namespace Sekai.SLPlayer
 			List<MasterCustomMusicScoreOfficialCreator> all = Creators;
 			if (all.Count == 0)
 			{
-				Message(view, ready ? "游戏数据里没有约稿谱面" : "同步完成后显示");
+				Message(view, ready ? "游戏数据中没有约稿谱面" : "同步完成后显示");
 				return;
 			}
 			width = Mathf.Min(G.BeginScroll(12, view, ref chartScroll, all.Count * ChartRowHeight), width);
@@ -544,7 +584,7 @@ namespace Sekai.SLPlayer
 			{
 				bool was = GUI.enabled;
 				GUI.enabled = was && ready && !launcher.Busy;
-				if (G.Button(a, "下载到我的谱面", ReSekaiIcon.Download, G.Look.Accent, false, "从游戏 CDN 下载这份谱面（游戏谱面编辑器的格式），之后可以游玩、编辑、导出"))
+				if (G.Button(a, "下载到我的谱面", ReSekaiIcon.Download, G.Look.Accent, false, "从游戏 CDN 下载此谱面（游戏谱面编辑器格式），之后可游玩、编辑和导出"))
 				{
 					AddCreatorChart(c);
 				}
@@ -556,7 +596,7 @@ namespace Sekai.SLPlayer
 		/// <summary>Downloads an official creator chart into the library. Returns an error message, or null when started.</summary>
 		public string AddCreatorChart(MasterCustomMusicScoreOfficialCreator c)
 		{
-			if (launcher.Busy) return "正在忙，稍后再试";
+			if (launcher.Busy) return "正在处理其他任务，请稍后再试";
 			launcher.Run("下载约稿谱面", false, async ct =>
 			{
 				SLCharts.Entry e = await SLCharts.AddOfficialCreatorChartAsync(c, ct);
@@ -574,7 +614,7 @@ namespace Sekai.SLPlayer
 			MasterCustomMusicScoreOfficialCreator c = tab == Tab.Creators ? CurrentCreator : null;
 			if (e == null && c == null)
 			{
-				Message(rect, tab == Tab.Charts ? "选择左边的谱面" : "选择左边的约稿谱面", 14);
+				Message(rect, tab == Tab.Charts ? "请在左侧选择谱面" : "请在左侧选择约稿谱面", 14);
 				if (launcher.Busy) launcher.DrawBusy(new Rect(rect.x + 24f, rect.yMax - 108f, rect.width - 48f, 84f));
 				return;
 			}
@@ -632,12 +672,12 @@ namespace Sekai.SLPlayer
 			float w = (r.width - 8f) / 2f;
 			bool was = GUI.enabled;
 			GUI.enabled = was && ready && !launcher.Busy && music.ExistDifficulty(difficulty);
-			if (G.Button(new Rect(r.x, r.y, w, r.height), "改编这个难度", ReSekaiIcon.Pencil, G.Look.Line, false, "用游戏的谱面编辑器打开这个难度的官方谱面，保存成自己的谱面"))
+			if (G.Button(new Rect(r.x, r.y, w, r.height), "改编此难度", ReSekaiIcon.Pencil, G.Look.Line, false, "用游戏的谱面编辑器打开此难度的官方谱面，另存为自己的谱面"))
 			{
 				OpenEditor(null, music.id, difficulty.ToString(), vocalId);
 			}
 			GUI.enabled = was && ready && !launcher.Busy;
-			if (G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "新建空白谱面", ReSekaiIcon.Plus, G.Look.Line, false, "用这首歌的官方节拍新建一份空谱面"))
+			if (G.Button(new Rect(r.x + w + 8f, r.y, w, r.height), "新建空白谱面", ReSekaiIcon.Plus, G.Look.Line, false, "按此歌曲的官方节拍新建一份空白谱面"))
 			{
 				OpenEditor(null, music.id, "none", vocalId);
 			}

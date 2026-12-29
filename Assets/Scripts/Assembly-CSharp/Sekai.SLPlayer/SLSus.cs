@@ -182,7 +182,7 @@ namespace Sekai.SLPlayer
 			}
 			if (n.ticks / TicksPerBar > 999)
 			{
-				w.Warn("第 1000 小节以后 SUS 写不了，没有导出");
+				w.Warn("SUS 无法写入第 1000 小节之后的内容，该部分未导出");
 				return false;
 			}
 			lane = LaneChars[n.laneStart].ToString();

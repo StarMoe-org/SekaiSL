@@ -50,10 +50,51 @@ namespace Sekai.SLPlayer
 
 		public static string Root => Path.Combine(ReSekai.ReSekaiPaths.User, "charts");
 
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+		// The player asks with the system's panels (SLFileDialog). These folders are for what runs without one (the editor) and
+		// for the files of the versions that had none: Documents/SekaiSL (export, import), the share cards in Pictures/SekaiSL. Files at the old places stay where they are; the old import folder is still read (InboxFolders).
+		// Read on a click only: the first look at Documents is when macOS asks the user for it.
+
+		/// <summary>Charts and stats exported without a file dialog: Documents/SekaiSL/export.</summary>
+		public static string ExportDir => Path.Combine(ReSekai.ReSekaiPaths.Documents, "export");
+
+		/// <summary>Files dropped here are imported by ImportInbox: Documents/SekaiSL/import.</summary>
+		public static string Inbox => Path.Combine(ReSekai.ReSekaiPaths.Documents, "import");
+
+		/// <summary>Share cards saved without a file dialog: Pictures/SekaiSL.</summary>
+		public static string PictureDir => ReSekai.ReSekaiPaths.Pictures;
+
+		/// <summary>The panel's 文件夹 button: Documents/SekaiSL, with its import and export folders made so both are there.</summary>
+		public static void OpenUserFolder()
+		{
+			Directory.CreateDirectory(Inbox);
+			Directory.CreateDirectory(ExportDir);
+			SLFileDialog.OpenFolder(ReSekai.ReSekaiPaths.Documents);
+		}
+#else
+		/// <summary>Exports without a file dialog (Android: before they are handed to the shared folder or the share sheet).</summary>
 		public static string ExportDir => Path.Combine(ReSekai.ReSekaiPaths.User, "exports");
 
 		/// <summary>Files dropped here are imported by ImportInbox (for platforms without a file dialog).</summary>
 		public static string Inbox => Path.Combine(Root, "import");
+
+		/// <summary>Share cards saved without a file dialog: the export folder, as before.</summary>
+		public static string PictureDir => ExportDir;
+#endif
+
+		/// <summary>
+		/// The folders ImportInbox reads: the import folder, and on a Mac also the one of earlier versions (charts/import under
+		/// Application Support) while it is there, so that files left in it are still imported. That one is never made.
+		/// </summary>
+		private static List<string> InboxFolders()
+		{
+			var folders = new List<string> { Inbox };
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+			string old = Path.Combine(Root, "import");
+			if (Directory.Exists(old) && !string.Equals(Path.GetFullPath(old).TrimEnd('/'), Path.GetFullPath(Inbox).TrimEnd('/'), StringComparison.Ordinal)) folders.Add(old);
+#endif
+			return folders;
+		}
 
 		/// <summary>Where the Android file picker copies the chosen file before it is imported (and deleted).</summary>
 		public static string Picked => Path.Combine(Root, "picked");
@@ -210,8 +251,11 @@ namespace Sekai.SLPlayer
 		{
 			string tmp = path + ".tmp";
 			File.WriteAllText(tmp, text, new UTF8Encoding(false));
-			if (File.Exists(path)) File.Delete(path);
-			File.Move(tmp, path);
+			// One step (File.Replace, as SLSafeFile): deleting the old file first left a moment with no chart file at all,
+			// and a kill in it (Android stops an app swiped away at any time) took the chart out of 我的谱面. No .bak here:
+			// the chart folders are listed and packed as they are.
+			if (File.Exists(path)) File.Replace(tmp, path, null);
+			else File.Move(tmp, path);
 		}
 
 		public static Entry Create(MusicScoreMakerData data, string title, int musicId, string difficulty, int vocalId, string source, SLPack pack = null)
@@ -293,7 +337,7 @@ namespace Sekai.SLPlayer
 				}
 				catch (Exception)
 				{
-					error = "不是谱面文件：既不是 JSON，也不是游戏服务器用的 gzip+base64";
+					error = "不是谱面文件：既非 JSON，也非游戏服务器使用的 gzip+base64 格式";
 					return null;
 				}
 			}
@@ -305,18 +349,20 @@ namespace Sekai.SLPlayer
 			}
 			catch (JsonException ex)
 			{
-				error = "JSON 格式不对：" + ex.Message;
+				// Where it is wrong, not the parser's English (which stays in the log).
+				Debug.LogWarning("[SekaiSL] chart JSON: " + ex.Message);
+				error = ex is JsonReaderException r && r.LineNumber > 0 ? $"JSON 格式有误（第 {r.LineNumber} 行第 {r.LinePosition} 个字符）" : "JSON 格式有误";
 				return null;
 			}
 			if (!(token is JObject o) || SLPack.Unwrap(o)["NoteList"] == null)
 			{
-				error = "不是谱面编辑器的谱面（没有 NoteList）";
+				error = "不是谱面编辑器格式的谱面（缺少 NoteList）";
 				return null;
 			}
 			string bad = DisallowedType(token);
 			if (bad != null)
 			{
-				error = "文件里有不允许的类型，没有读取：" + bad;
+				error = "文件中含有不允许的类型，未读取：" + bad;
 				return null;
 			}
 			if (o["MusicScoreMakerData"] is JObject) json = SLPack.Unwrap(o).ToString(Formatting.None);
@@ -327,7 +373,8 @@ namespace Sekai.SLPlayer
 			}
 			catch (JsonException ex)
 			{
-				error = "谱面读取失败：" + ex.Message;
+				Debug.LogWarning("[SekaiSL] chart data: " + ex.Message);
+				error = "谱面读取失败：" + Reason(ex);
 				return null;
 			}
 			if (data == null)
@@ -390,17 +437,18 @@ namespace Sekai.SLPlayer
 			}
 			catch (Exception ex) when (!(ex is ImportException))
 			{
-				throw new ImportException("读不了文件：" + ex.Message);
+				Debug.LogWarning("[SekaiSL] import " + path + ": " + ex.Message);
+				throw new ImportException("无法读取文件：" + Reason(ex));
 			}
 			string name = Path.GetFileName(path);
 			try
 			{
 				if (SLZip.Is(file)) return await ImportPackAsync(SLPack.ReadZip(file, warnings), name, songId, warnings, status, ct);
-				if (file.Length > 4 && file[0] == 'M' && file[1] == 'M' && file[2] == 'W') throw new ImportException("MikuMikuWorld 的工程读不了：先在 UniPjsk 或 MikuMikuWorld 里导出成 OpenSekai 的 zip、SUS 或 USC");
+				if (file.Length > 4 && file[0] == 'M' && file[1] == 'M' && file[2] == 'W') throw new ImportException("无法读取 MikuMikuWorld 工程：请先在 UniPjsk 或 MikuMikuWorld 中导出为 OpenSekai 的 zip、SUS 或 USC");
 				string text = Encoding.UTF8.GetString(file).Trim().TrimStart('\uFEFF');
 				if (!text.StartsWith("{", StringComparison.Ordinal) && LooksLikeSus(text))
 				{
-					if (songId <= 0) throw new NeedSongException("SUS 谱面里没有写是哪首歌");
+					if (songId <= 0) throw new NeedSongException("SUS 谱面中未注明对应的歌曲");
 					MusicScoreMakerData sus = await ReadSusAsync(text, songId, ct);
 					if (!text.StartsWith(SLSus.DialectLine, StringComparison.Ordinal) && UsesCommunityMarkers(text)) warnings.Add("这份 SUS 用了 1x3 / 1x4：游戏里它们是附着点标记和技能，社区工具里是 trace 和伤害音符；按游戏的意思导入，社区谱面建议用 USC");
 					Match title = Regex.Match(text, @"^\s*#TITLE\s+""(?<t>[^""]*)""", RegexOptions.Multiline);
@@ -421,7 +469,7 @@ namespace Sekai.SLPlayer
 					if (doc != null && SLPack.IsProject(doc)) return await ImportPackAsync(SLPack.ReadProject(doc, warnings), name, songId, warnings, status, ct);
 					if (doc != null && SLUsc.Is(doc))
 					{
-						if (songId <= 0) throw new NeedSongException("USC 谱面里没有写是哪首歌");
+						if (songId <= 0) throw new NeedSongException("USC 谱面中未注明对应的歌曲");
 						(List<MusicScoreNoteBase> notes, List<MusicScoreEventData> events) = SLUsc.Read(doc, warnings);
 						if (notes.Count == 0) throw new ImportException("USC 里没有音符");
 						// Through SUS: the game's own parser builds the editor's data, as for an official chart.
@@ -429,7 +477,7 @@ namespace Sekai.SLPlayer
 						MusicScoreMakerData usc = await ReadSusAsync(viaSus, songId, ct);
 						return Create(usc, Path.GetFileNameWithoutExtension(path), songId, difficulty, 0, "import:" + name);
 					}
-					if (doc?["entities"] is JArray) throw new ImportException("Sonolus 的关卡数据读不了：先在 UniPjsk 里导出成 OpenSekai 的 zip 或 JSON");
+					if (doc?["entities"] is JArray) throw new ImportException("无法读取 Sonolus 关卡数据：请先在 UniPjsk 中导出为 OpenSekai 的 zip 或 JSON");
 				}
 				return CreateFor(Parse(text), Path.GetFileNameWithoutExtension(path), songId, difficulty, "import:" + name, null);
 			}
@@ -446,7 +494,7 @@ namespace Sekai.SLPlayer
 			bool known = data.MusicId > 0 && !SLSongs.IsOwn(data.MusicId) && CP.SingletonMonoBehaviour<MasterDataManager>.Instance.GetMasterMusicAllMap().ContainsKey(data.MusicId);
 			if (!known)
 			{
-				if (songId <= 0) throw new NeedSongException(data.MusicId > 0 && !SLSongs.IsOwn(data.MusicId) ? $"谱面用的歌曲（编号 {data.MusicId}）不在当前游戏数据里" : "这份谱面里没有写是哪首歌");
+				if (songId <= 0) throw new NeedSongException(data.MusicId > 0 && !SLSongs.IsOwn(data.MusicId) ? $"谱面用的歌曲（编号 {data.MusicId}）不在当前游戏数据里" : "此谱面中未注明对应的歌曲");
 				data.MusicId = songId;
 			}
 			return Create(data, title, data.MusicId, difficulty, 0, source, pack);
@@ -502,7 +550,7 @@ namespace Sekai.SLPlayer
 		/// </summary>
 		private static async UniTask<MusicScoreMakerData> ReadSusAsync(string text, int musicId, CancellationToken ct)
 		{
-			if (CP.SingletonMonoBehaviour<MasterDataManager>.Instance.GetMasterMusicAll(musicId) == null) throw new ImportException($"没有这首歌：{musicId}");
+			if (CP.SingletonMonoBehaviour<MasterDataManager>.Instance.GetMasterMusicAll(musicId) == null) throw new ImportException($"不存在此歌曲：{musicId}");
 			// The parser splits on '\n' and its speed and volume patterns expect the '\r' of the official files (CRLF).
 			text = text.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", "\r\n") + "\r\n";
 			Sekai.Live.MusicScore score;
@@ -513,7 +561,7 @@ namespace Sekai.SLPlayer
 			catch (Exception ex)
 			{
 				Debug.LogException(ex);
-				throw new ImportException("SUS 读取失败：" + ex.Message);
+				throw new ImportException("SUS 读取失败：" + Reason(ex));
 			}
 			if (score?.NoteArray == null || score.NoteArray.Length == 0) throw new ImportException("SUS 里没有音符");
 			Sekai.Live.MusicScore info = score; // an own song has no charts but these
@@ -534,31 +582,42 @@ namespace Sekai.SLPlayer
 			return data;
 		}
 
-		/// <summary>Imports every file in the inbox folder (and moves each one into inbox/done); returns a summary.</summary>
+		/// <summary>
+		/// Imports every file in the inbox folders (and moves each one into the done folder beside it); returns a summary.
+		/// </summary>
 		public static async UniTask<string> ImportInboxAsync(int songId, CancellationToken ct, string difficulty = "master")
 		{
 			Directory.CreateDirectory(Inbox);
-			int ok = 0;
+			int ok = 0, seen = 0;
 			var errors = new List<string>();
-			foreach (string f in Directory.GetFiles(Inbox))
+			foreach (string folder in InboxFolders())
 			{
-				try
+				foreach (string f in Directory.GetFiles(folder))
 				{
-					await ImportAsync(f, songId, ct, null, difficulty);
+					// The Finder's .DS_Store (and other dot files) are not charts: every import reported it as failed, and it
+					// stayed in the folder for the next time (2026-12-16).
+					if (Path.GetFileName(f).StartsWith(".", StringComparison.Ordinal)) continue;
+					seen++;
+					try
+					{
+						await ImportAsync(f, songId, ct, null, difficulty);
+					}
+					catch (Exception ex) when (ex is ImportException || ex is NeedSongException)
+					{
+						errors.Add(Path.GetFileName(f) + "：" + ex.Message);
+						continue;
+					}
+					ok++;
+					string done = Path.Combine(folder, "done");
+					Directory.CreateDirectory(done);
+					string to = Path.Combine(done, Path.GetFileName(f));
+					if (File.Exists(to)) File.Delete(to);
+					File.Move(f, to);
 				}
-				catch (Exception ex) when (ex is ImportException || ex is NeedSongException)
-				{
-					errors.Add(Path.GetFileName(f) + "：" + ex.Message);
-					continue;
-				}
-				ok++;
-				string done = Path.Combine(Inbox, "done");
-				Directory.CreateDirectory(done);
-				string to = Path.Combine(done, Path.GetFileName(f));
-				if (File.Exists(to)) File.Delete(to);
-				File.Move(f, to);
 			}
-			return $"导入 {ok} 个" + (errors.Count > 0 ? "；失败：" + string.Join("；", errors) : string.Empty);
+			// Nothing there: say where the files go (the folder is the only way in without a file dialog).
+			if (seen == 0) return "导入文件夹为空：请先将谱面或歌曲包放入 " + Inbox + "，再点击「导入」";
+			return $"已导入 {ok} 个文件" + (errors.Count > 0 ? "；失败：" + string.Join("；", errors) : string.Empty);
 		}
 
 		public enum Format
@@ -634,8 +693,33 @@ namespace Sekai.SLPlayer
 			catch (Exception ex)
 			{
 				Debug.LogException(ex);
-				return "导出失败：" + ex.Message;
+				return "导出失败：" + Reason(ex);
 			}
+		}
+
+		/// <summary>
+		/// An error as the user reads it (ReSekaiErrors) rather than the system's English; the exception's own text when that
+		/// gives none. The panel's messages use it too; the caller logs the exception.
+		/// </summary>
+		internal static string Reason(Exception ex)
+		{
+			// A file the parsers could not read: their English is not for the user, and ReSekaiErrors reads some of it
+			// ("Unexpected end when reading JSON") as a broken connection.
+			if (IsParseError(ex)) return "文件格式不正确或内容不完整";
+			string why = ReSekai.ReSekaiErrors.DescribeLocal(ex);
+			return string.IsNullOrEmpty(why) ? ex.Message : why;
+		}
+
+		/// <summary>A parser's own error (JSON, MessagePack, a format, a cut-off stream), not one of ours in Chinese.</summary>
+		internal static bool IsParseError(Exception ex)
+		{
+			for (Exception e = ex; e != null; e = e.InnerException)
+			{
+				bool parser = e is JsonException || e is FormatException || e is EndOfStreamException || e is InvalidDataException
+					|| (e.GetType().Namespace ?? string.Empty).StartsWith("MessagePack", StringComparison.Ordinal);
+				if (parser) return !(e.Message ?? string.Empty).Any(c => c >= 0x4E00 && c <= 0x9FFF);
+			}
+			return false;
 		}
 
 		/// <summary>The chart with its song; on one of the game's songs without the audio and the jacket, which are the game's.</summary>
@@ -656,13 +740,13 @@ namespace Sekai.SLPlayer
 			};
 			if (own == null)
 			{
-				if (SLSongs.IsOwn(e.MusicId)) throw new SLPack.PackException("这份谱面的歌已经删除了");
+				if (SLSongs.IsOwn(e.MusicId)) throw new SLPack.PackException("此谱面对应的歌曲已被删除");
 				p.Composer = music?.composer ?? string.Empty;
 				p.Lyricist = music?.lyricist ?? string.Empty;
 				p.Arranger = music?.arranger ?? string.Empty;
 				p.FillerSec = music?.fillerSec ?? 0f;
 				p.Seconds = music?.secForMusicScoreMaker ?? 0;
-				warnings.Add("游戏歌曲的音频和封面没有放进去");
+				warnings.Add("游戏歌曲的音频和封面未包含在内");
 				return p;
 			}
 			chart["MusicId"] = 0;

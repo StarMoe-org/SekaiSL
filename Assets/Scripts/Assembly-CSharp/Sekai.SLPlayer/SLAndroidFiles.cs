@@ -97,12 +97,12 @@ namespace Sekai.SLPlayer
 			}
 			catch (AndroidJavaException ex) when (ex.Message.Contains("ActivityNotFoundException"))
 			{
-				return "没有找到 SekaiMV：看 MV 要先装 SekaiMV";
+				return "未找到 SekaiMV：观看 MV 需先安装 SekaiMV";
 			}
 			catch (Exception ex)
 			{
 				Debug.LogException(ex);
-				return "没能打开 SekaiMV：" + ex.Message;
+				return "无法打开 SekaiMV：" + SLCharts.Reason(ex);
 			}
 		}
 

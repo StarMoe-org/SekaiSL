@@ -116,7 +116,7 @@ namespace Sekai.SLPlayer
 
 		private static float Offset(float s)
 		{
-			if (Math.Abs(s) > 3600f) throw new PackException("音乐起点不对：" + s.ToString(CultureInfo.InvariantCulture) + " 秒");
+			if (Math.Abs(s) > 3600f) throw new PackException("音乐起点无效：" + s.ToString(CultureInfo.InvariantCulture) + " 秒");
 			return s;
 		}
 
@@ -143,11 +143,11 @@ namespace Sekai.SLPlayer
 			{
 				var zip = new SLZip(data);
 				SLZip.Entry manifest = zip.Entries.Where(e => Path.GetFileName(e.Name) == "manifest.json" && !e.Name.StartsWith("__MACOSX/", StringComparison.Ordinal)).OrderBy(e => e.Name.Count(c => c == '/')).FirstOrDefault();
-				if (manifest == null) throw new PackException("zip 里没有 manifest.json，不是 OpenSekai 的歌曲包");
+				if (manifest == null) throw new PackException("zip 中没有 manifest.json，不是 OpenSekai 的歌曲包");
 				string folder = manifest.Name.Substring(0, manifest.Name.Length - "manifest.json".Length);
 				List<SLZip.Entry> files = zip.Entries.Where(e => e != manifest && e.Name.StartsWith(folder, StringComparison.Ordinal) && e.Name.IndexOf('/', folder.Length) < 0).ToList();
 				JObject m = Json(zip.Read(manifest, MaxText), "manifest.json");
-				if (Number(m["formatVersion"]) > 1f) warnings.Add("这个包的格式比较新，可能读不全");
+				if (Number(m["formatVersion"]) > 1f) warnings.Add("此歌曲包的格式较新，可能无法完整读取");
 				var p = new SLPack
 				{
 					Id = Text(m["id"]),
@@ -179,7 +179,7 @@ namespace Sekai.SLPlayer
 					return kind.Count == 1 ? kind[0] : null;
 				}
 
-				SLZip.Entry score = Named("scoreFileName", "score.json", ".json") ?? throw new PackException("歌曲包里没有谱面（score.json）");
+				SLZip.Entry score = Named("scoreFileName", "score.json", ".json") ?? throw new PackException("歌曲包中没有谱面（score.json）");
 				p.Chart = Unwrap(Json(zip.Read(score, MaxText), "谱面"));
 				SLZip.Entry audio = Named("audioFileName", string.Empty, ".mp3", ".ogg", ".wav", ".m4a", ".flac");
 				if (audio != null)
@@ -207,8 +207,8 @@ namespace Sekai.SLPlayer
 
 		public void WriteZip(string path)
 		{
-			if (Audio == null) throw new PackException("歌曲包要有音频");
-			if (FillerSec < 0f) throw new PackException("这首歌的音乐起点是负数，歌曲包放不下，请导出 .sekai");
+			if (Audio == null) throw new PackException("歌曲包必须包含音频");
+			if (FillerSec < 0f) throw new PackException("此歌曲的音乐起点为负数，无法存入歌曲包，请导出为 .sekai");
 			Media audio = Sniff(Audio), jacket = Jacket == null ? Media.Unknown : Sniff(Jacket);
 			string audioFile = "audio." + audio.ToString().ToLowerInvariant(), jacketFile = Jacket == null ? string.Empty : "jacket." + jacket.ToString().ToLowerInvariant();
 			var manifest = new JObject
@@ -252,9 +252,9 @@ namespace Sekai.SLPlayer
 
 		public static SLPack ReadProject(JObject doc, List<string> warnings)
 		{
-			if (Number(doc["version"]) > 1f) warnings.Add("这个工程的格式比较新，可能读不全");
+			if (Number(doc["version"]) > 1f) warnings.Add("此工程的格式较新，可能无法完整读取");
 			var project = (JObject)doc["project"];
-			if (!(project["chart"] is JObject chart)) throw new PackException("工程里没有谱面");
+			if (!(project["chart"] is JObject chart)) throw new PackException("工程中没有谱面");
 			chart = Unwrap(chart);
 			JObject info = chart["_sekaiEditor"] as JObject ?? new JObject();
 			JObject manifest = info["openSekaiManifest"] as JObject ?? new JObject();

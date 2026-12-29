@@ -69,7 +69,7 @@ namespace ReSekai
 					Schema = Schema("{\"press\":{\"description\":\"现在按的键，如 \\\"F\\\" 或 [\\\"S\\\",\\\"R\\\"]\"},\"hold\":{\"type\":\"number\",\"default\":0.05,\"description\":\"press 按住几秒\"},"
 						+ "\"script\":{\"type\":\"array\",\"items\":{\"type\":\"array\"},\"description\":\"按谱面时间按键：[[时间, 键, 按住秒数], …]，时间和 live notes 相同\"},"
 						+ "\"clear\":{\"type\":\"boolean\",\"default\":false,\"description\":\"取消还没按的键并松开所有键\"}}"),
-					Description = "演奏中按键盘（和人按键一样经过游戏的输入）：默认 S D F J K L 点按长按，W E R U I O 滑键（改过的看 settings 的 keys），Escape 暂停。立刻返回。演奏设置里等待新键时，press 就是按下那个新键。" },
+					Description = "演奏中按键盘（和人按键一样经过游戏的输入）：默认 S D F J K L 点按、长条，W E R U I O 滑键（改过的看 settings 的 keys），Escape 暂停。立刻返回。演奏设置里等待新键时，press 就是按下那个新键。" },
 				new Tool { Name = "charts", Run = (r, c) => r.Charts(c),
 					Schema = Schema("{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"official\",\"add_official\",\"new\",\"edit\",\"play\",\"import\",\"export\",\"rename\",\"duplicate\",\"delete\",\"check\",\"check_official\"],\"default\":\"list\"},"
 						+ "\"chart\":{\"type\":\"string\",\"description\":\"谱面编号（list 的 id）\"},\"score_id\":{\"type\":\"string\",\"description\":\"约稿谱面编号（official 的 score_id）\"},"
@@ -89,8 +89,8 @@ namespace ReSekai
 						+ "\"note_skin\":{\"type\":\"integer\",\"description\":\"音符造型，从 1 开始\"},\"tap_sound\":{\"type\":\"integer\",\"description\":\"打击音效，从 1 开始\"},"
 						+ "\"note_alpha\":{\"type\":\"integer\",\"description\":\"长条不透明度 10–100（%）\"},\"guide_alpha\":{\"type\":\"integer\",\"description\":\"导引条不透明度 10–100（%）\"},"
 						+ "\"ap_effect\":{\"type\":\"boolean\",\"description\":\"AP 特效\"},\"skill_text\":{\"type\":\"boolean\",\"description\":\"技能提示\"},"
-						+ "\"volume_song\":{\"type\":\"integer\",\"description\":\"演奏时歌曲音量 0–100\"},\"volume_tap\":{\"type\":\"integer\",\"description\":\"打击音音量 0–100\"},\"volume_voice\":{\"type\":\"integer\",\"description\":\"语音音量 0–100\"},"
-						+ "\"note_effect\":{\"type\":\"integer\",\"description\":\"音符特效：1 标准，2 小巧\"},\"note_hidden\":{\"type\":\"integer\",\"description\":\"上隐 0–100（%）：轨道远端多少不显示音符\"},"
+						+ "\"volume_song\":{\"type\":\"integer\",\"description\":\"演奏时歌曲音量 0–100\"},\"volume_tap\":{\"type\":\"integer\",\"description\":\"打击音效音量 0–100\"},\"volume_voice\":{\"type\":\"integer\",\"description\":\"语音音量 0–100\"},"
+						+ "\"note_effect\":{\"type\":\"integer\",\"description\":\"音符特效：1 标准，2 小巧\"},\"note_hidden\":{\"type\":\"integer\",\"description\":\"上方隐藏 0–100（%）：轨道远端多少不显示音符\"},"
 						+ "\"preview\":{\"type\":\"boolean\",\"description\":\"列表页的试听\"},"
 						+ "\"brightness\":{\"type\":\"integer\",\"description\":\"背景亮度 50–100（%）\"},\"lane\":{\"type\":\"integer\",\"description\":\"轨道不透明度 0–100（%）\"},"
 						+ "\"mirror\":{\"type\":\"boolean\",\"description\":\"镜像谱面\"},\"simultaneous_line\":{\"type\":\"boolean\",\"description\":\"双押线\"},\"fast_late_flick\":{\"type\":\"boolean\",\"description\":\"打偏时的 LATE / FAST / FLICK 提示\"},"
@@ -121,6 +121,7 @@ namespace ReSekai
 						+ "\"wait\":{\"type\":\"number\",\"default\":0.5,\"description\":\"操作后等几秒再返回\"},\"shot\":{\"type\":\"boolean\",\"default\":false,\"description\":\"返回操作后的截图\"}," + widthArg + "}"),
 					Description = "在游戏界面上（加载、演奏、暂停菜单）像人一样点按，走真实输入路径。列表页是程序自己的界面，用 play / settings。" }
 			};
+			tools.AddRange(DownloadTools("song（歌曲编号）"));
 			return tools;
 		}
 
@@ -158,7 +159,7 @@ namespace ReSekai
 		private static SLBootDashboard ListScreen()
 		{
 			SLBootDashboard d = Dashboard();
-			if (d == null || !d.IsReady) throw new InvalidOperationException("列表页还没准备好（等同步完成；status 的 ready 为 true）");
+			if (d == null || !d.IsReady) throw new InvalidOperationException("数据尚未同步完成，请在 status 的 ready 为 true 后再试");
 			return d;
 		}
 

@@ -48,7 +48,7 @@ namespace Sekai.SLPlayer
 				if (at + 46 > zip.Length || U32((int)at) != 0x02014b50u) throw new InvalidDataException("zip 目录损坏");
 				int p = (int)at, flags = U16(p + 8), nameLength = U16(p + 28);
 				if (p + 46 + nameLength > zip.Length) throw new InvalidDataException("zip 目录损坏");
-				if ((flags & 1) != 0) throw new InvalidDataException("zip 有密码，读不了");
+				if ((flags & 1) != 0) throw new InvalidDataException("zip 文件设有密码，无法读取");
 				var e = new Entry { Method = U16(p + 10), Packed = U32(p + 20), Size = U32(p + 24), Header = (int)Math.Min(int.MaxValue, U32(p + 42)) };
 				e.Name = NameOf(zip, p + 46, nameLength, (flags & 0x800) != 0).Replace('\\', '/');
 				if (!e.Name.EndsWith("/", StringComparison.Ordinal)) Entries.Add(e);

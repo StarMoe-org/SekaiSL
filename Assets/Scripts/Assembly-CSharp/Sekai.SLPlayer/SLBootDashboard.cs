@@ -103,10 +103,39 @@ namespace Sekai.SLPlayer
 				SetMasterUrl = url => EnvironmentConfig.MasterDataBaseUrl = url,
 				SourceNames = EnvironmentConfig.MasterDataSourceNames,
 				SourceUrls = EnvironmentConfig.MasterDataSourceUrls,
-				Sync = force => SyncAsync(force).Forget(),
+				Sync = force => SyncAsync(force, true).Forget(),
 				CacheCleaned = () => CP.SingletonMonoBehaviour<AssetBundleManager>.Instance.ClearCache(),
-				RemoteCan = "选歌、开始演奏或自动演奏、用按键演奏、管理和编辑自制谱面、改演奏设置、看成绩、截图"
+				RemoteCan = "选歌、开始演奏或自动演奏、按键演奏、管理和编辑自制谱面、修改演奏设置、查看成绩、截图",
+				Downloads = new ReSekaiDownloadsPage.App
+				{
+					Unit = "首", Noun = "歌曲", Playing = "演奏时", Verb = "演奏",
+					Shares = "和其他歌曲共用的文件会保留。", Keeps = "收藏、成绩和自制谱面不变，演奏时会重新下载。", LooseNote = "试听、演奏和取消的下载留下的",
+					Queue = new ReSekaiDownloads.Host
+					{
+						List = SLDownloads.List, ListKey = _ => SLLaunch.LookKey(),
+						Keep = name => PreloadPrefixes.Any(p => name.StartsWith(p, StringComparison.Ordinal)) || name.StartsWith("music/jacket/", StringComparison.Ordinal)
+					},
+					Make = SLDownloads.Make, Covers = SLDownloads.Covers,
+					Picture = (r, item) => DrawJacket(r, ready && int.TryParse(item.key, out int id) ? Master.GetMasterMusicAll(id) : null, false, 10f),
+					Batches = SLDownloads.Batches(() => musics, () => shown.Count > 0 ? shown : FilterAndSort(musics), () => listUnit > 0 ? $"（{UnitTips[listUnit] ?? UnitLabels[listUnit]}）" : string.Empty)
+				}
 			});
+			download = new ReSekaiDownloadButton(launcher);
+		}
+
+		private ReSekaiDownloadButton download;
+
+		/// <summary>After a sync and on every return: what is here, and once what was played before there was a queue.</summary>
+		private async UniTaskVoid CheckDownloadsAsync()
+		{
+			await ReSekaiDownloads.CheckAsync();
+			await ReSekaiDownloads.AdoptAsync(() => SLDownloads.PlayedBefore(musics));
+			// A song just played was downloaded by the live itself.
+			MasterMusicAll played = last != null && last.ChartId == null ? Master.GetMasterMusicAll(last.MusicId) : null;
+			ReSekaiDownloads.Item item = played == null || launcher.Downloads == null ? null : SLDownloads.PlayedBefore(new[] { played }).FirstOrDefault();
+			if (item == null || ReSekaiDownloads.Find(item.kind, item.key) != null) return;
+			await ReSekaiDownloads.ListAsync(item, CancellationToken.None);
+			ReSekaiDownloads.Adopt(item);
 		}
 
 		private void Start()
@@ -145,17 +174,19 @@ namespace Sekai.SLPlayer
 			{
 				// Back from OutGame or the live: everything is still loaded.
 				ready = true;
-				launcher.Status = $"就绪  数据 {EnvironmentConfig.VersionData.DataVersion}";
+				// Said in the status line only (the log, the remote control): no message over the page on every return.
+				launcher.SetStatus($"就绪  数据 {EnvironmentConfig.VersionData.DataVersion}", false);
 				// The mirror route never sets the game's bundle address: a finished sync is what counts there.
 				bool online = ReSekaiSource.Mirror ? SLCdn.Last != null : !string.IsNullOrEmpty(EnvironmentConfig.AssetBundleUrlBase);
 				launcher.Net = online ? ReSekaiLauncher.NetState.Online : ReSekaiLauncher.NetState.Offline;
 				BuildMusicList();
 				SLNames.RefreshAsync(online).Forget();
+				CheckDownloadsAsync().Forget();
 				ShowFaults();
 				return;
 			}
 			started = true;
-			SyncAsync(false).Forget();
+			SyncAsync(false, false).Forget();
 		}
 
 		/// <summary>The errors of the live just played (SLFaults): what was left out, and the text for a report.</summary>
@@ -183,7 +214,13 @@ namespace Sekai.SLPlayer
 
 		private void Update()
 		{
-			if (Input.GetKeyDown(KeyCode.Escape) && spinId == 0 && !CloseOnTop()) launcher.Back();
+			if (Input.GetKeyDown(KeyCode.Escape) && spinId == 0)
+			{
+				// A text field with the keyboard takes the press first, as on the other apps' start pages (launcher.Back does
+				// the same): Esc while typing in 新歌曲 / 歌曲信息 closed the whole form and dropped what was typed.
+				if (ReSekaiInput.Typing) ReSekaiInput.LeaveField();
+				else if (!CloseOnTop()) launcher.Back();
+			}
 			TickKeyBinding();
 			if (ready && !launcher.Busy) SLCharts.RecountOne();
 			if (ready && !launcher.Busy && songsVersion != SLSongs.Version) BuildMusicList();
@@ -232,8 +269,16 @@ namespace Sekai.SLPlayer
 			launcher.Status = text;
 		}
 
-		private async UniTaskVoid SyncAsync(bool forceCookie)
+		/// <summary>
+		/// The sync was asked for by the user (the chip, the menu): its success is said in a message. That of a start is
+		/// not (the header says 已同步), so no message lies over the top of the page each time the app opens; going
+		/// offline, a failure or a warning is always said. As SekaiMV does.
+		/// </summary>
+		private bool syncAsked;
+
+		private async UniTaskVoid SyncAsync(bool forceCookie, bool asked)
 		{
+			syncAsked = asked;
 			await launcher.Run("正在同步", true, ct => SyncCore(forceCookie, ct));
 		}
 
@@ -252,11 +297,11 @@ namespace Sekai.SLPlayer
 				if (!await SLCdn.LoadCachedAsync(SetStatus))
 				{
 					launcher.Net = ReSekaiLauncher.NetState.Failed;
-					launcher.Status = why + "（第一次使用需要联网）";
+					launcher.Status = why + "（首次使用需要联网）";
 					return;
 				}
 				launcher.Net = ReSekaiLauncher.NetState.Offline;
-				launcher.Status = "离线：只能玩已下载的歌曲。" + why;
+				launcher.Status = "离线：仅可演奏已下载的歌曲。" + why;
 			}
 			// What TitleController did after loading master data: UI texts come from the wordings table.
 			WordingManager.Init();
@@ -268,9 +313,10 @@ namespace Sekai.SLPlayer
 			if (online)
 			{
 				await PreloadAsync(ct);
-				launcher.Status = $"就绪  数据 {EnvironmentConfig.VersionData.DataVersion}  {musics.Count} 首歌";
+				launcher.SetStatus($"就绪  数据 {EnvironmentConfig.VersionData.DataVersion}  {musics.Count} 首歌", syncAsked);
 			}
 			ready = true;
+			CheckDownloadsAsync().Forget();
 		}
 
 		private async UniTask PreloadAsync(CancellationToken ct)
@@ -288,7 +334,7 @@ namespace Sekai.SLPlayer
 			}
 			await ReSekaiBundlePatcher.PrepareAsync(SLCdn.GetStoragePaths(names), (done, total) =>
 			{
-				launcher.Status = $"转换贴图 {done}/{total}（每个文件只做一次）";
+				launcher.Status = $"转换贴图 {done}/{total}（每个文件仅需转换一次）";
 				launcher.Progress = 0.8f + 0.2f * done / Mathf.Max(1, total);
 			}, ct);
 		}
@@ -347,9 +393,7 @@ namespace Sekai.SLPlayer
 			MasterMusicVocal[] vocals = Current?.musicVocals ?? new MasterMusicVocal[0];
 			if (vocals.Length > 0 && vocals.All(v => v.id != vocalId))
 			{
-				// The vocal the game picks for the "default music" setting (MusicUtility.GetMasterMusicVocal), else the first.
-				MasterMusicVocalModel vocal = Current == null ? null : MusicUtility.GetMasterMusicVocal(new MasterMusicAllModel(Current), ApplicationLocalSettings.LoadFromStorage().DefaultMusicType);
-				vocalId = vocal?.Id ?? vocals.OrderBy(v => v.seq).First().id;
+				vocalId = SLDownloads.DefaultVocal(Current);
 			}
 		}
 
@@ -369,19 +413,19 @@ namespace Sekai.SLPlayer
 		{
 			if (!ready || launcher.Busy || musicId == 0 || vocalId == 0)
 			{
-				return launcher.Busy ? "正在忙：" + launcher.Status : "列表还没准备好";
+				return launcher.Busy ? "正在处理其他任务，请稍后再试" : !ready ? "数据尚未同步完成，请稍后再试" : "请先选择歌曲";
 			}
 			MasterMusicAll music = Current;
 			if (music == null || !music.ExistDifficulty(difficulty))
 			{
-				return "这首歌没有这个难度";
+				return "此歌曲没有该难度";
 			}
 			SaveSettings();
 			SavePicks();
 			if (SLSongs.IsOwn(musicId))
 			{
 				SLCharts.Entry chart = SLSongs.ChartOf(musicId, difficulty.ToString());
-				return chart == null ? "这首歌没有这个难度" : PlayChart(chart, auto, perfect);
+				return chart == null ? "此歌曲没有该难度" : PlayChart(chart, auto, perfect);
 			}
 			int song = musicId, vocal = vocalId;
 			string diff = difficulty.ToString();
@@ -460,7 +504,7 @@ namespace Sekai.SLPlayer
 		{
 			if (!ready || launcher.Busy)
 			{
-				return launcher.Busy ? "正在忙：" + launcher.Status : "列表还没准备好（等同步完成）";
+				return launcher.Busy ? "正在处理其他任务，请稍后再试" : "数据尚未同步完成，请稍后再试";
 			}
 			MasterMusicAll music = musics.FirstOrDefault(m => m.id == id);
 			if (music == null)
@@ -478,7 +522,7 @@ namespace Sekai.SLPlayer
 				MusicDifficulty d = CP.TextUtility.StringToEnum(diff, MusicDifficulty.none);
 				if (d == MusicDifficulty.none || !music.ExistDifficulty(d))
 				{
-					return $"这首歌没有 {diff} 难度";
+					return $"此歌曲没有 {diff} 难度";
 				}
 				difficulty = d;
 			}
@@ -486,7 +530,7 @@ namespace Sekai.SLPlayer
 			{
 				if (music.musicVocals == null || music.musicVocals.All(v => v.id != vocal.Value))
 				{
-					return $"这首歌没有编号为 {vocal.Value} 的演唱版本";
+					return $"此歌曲没有编号为 {vocal.Value} 的演唱版本";
 				}
 				vocalId = vocal.Value;
 			}
@@ -727,7 +771,7 @@ namespace Sekai.SLPlayer
 		/// <summary>Opens SekaiMV on this song and the chosen vocal.</summary>
 		private void DrawMv(Rect r, int id)
 		{
-			if (G.Button(r, "看 MV", ReSekaiIcon.Play, G.Look.Outline, false, "在 SekaiMV 里看这首歌的 3D MV（这个演唱版本）", null, 13))
+			if (G.Button(r, "看 MV", ReSekaiIcon.Play, G.Look.Outline, false, "在 SekaiMV 中观看此歌曲的 3D MV（当前演唱版本）", null, 13))
 			{
 				string error = SLAndroidFiles.OpenMv(id, vocalId);
 				if (error != null) launcher.Status = error;
@@ -738,7 +782,7 @@ namespace Sekai.SLPlayer
 		private static void DrawPreviewSwitch(Rect r)
 		{
 			bool on = SLPreview.On;
-			if (G.Button(r, null, ReSekaiIcon.Music, on ? G.Look.Tinted : G.Look.Line, false, on ? "试听：开（点一下关闭）" : "试听：关（点一下打开）"))
+			if (G.Button(r, null, ReSekaiIcon.Music, on ? G.Look.Tinted : G.Look.Line, false, on ? "试听：开（点击关闭）" : "试听：关（点击开启）"))
 			{
 				SLPreview.On = !on;
 			}
@@ -761,13 +805,16 @@ namespace Sekai.SLPlayer
 			return x;
 		}
 
-		/// <summary>The song's title, with its Chinese one after it when there is room.</summary>
+		/// <summary>The song's title, with its Chinese one after it when there is room; a click on the title copies it.</summary>
 		private static void DrawSongTitle(Rect r, MasterMusicAll music, int size, int underSize)
 		{
 			string title = music.music.title;
 			string zh = SLNames.Chinese(music);
-			float width = zh == null ? 0f : G.Measure(title, size, true, ReSekaiFont.Game);
+			float width = G.Measure(title, size, true, ReSekaiFont.Game);
 			float room = r.width - width - 14f;
+			// The buttons above reach up to 4 units into this box: the copy area starts below them.
+			float trim = size > 19 ? 4f : 1f;
+			G.CopyOnClick(new Rect(r.x, r.y + trim, Mathf.Min(r.width, width), r.height - trim * 2f), title);
 			if (zh != null && room >= Mathf.Min(120f, G.Measure(zh, underSize)))
 			{
 				G.Text(new Rect(r.x, r.y, width + 4f, r.height), title, size, G.TextColor, true, TextAnchor.MiddleLeft, false, ReSekaiFont.Game);
@@ -795,7 +842,7 @@ namespace Sekai.SLPlayer
 			MasterMusicAll music = Current;
 			if (music == null)
 			{
-				Message(rect, ready ? "选择左边的歌曲" : "同步完成后在这里选难度和演唱版本", 14);
+				Message(rect, ready ? "请在左侧选择歌曲" : "同步完成后可在此选择难度和演唱版本", 14);
 				if (launcher.Busy) launcher.DrawBusy(new Rect(rect.x + 24f, rect.yMax - 108f, rect.width - 48f, 84f));
 				return;
 			}
@@ -966,7 +1013,7 @@ namespace Sekai.SLPlayer
 		/// <summary>Difficulty, the best result on it, the last result and the vocal; returns where the column ends.</summary>
 		private float DrawChart(G.Column col, MasterMusicAll music)
 		{
-			Heading(col.Take(24f, 10f), "难度", SLSongs.IsOwn(music.id) && music.musicDifficulties.Length == 0 ? "还没有谱面" : null);
+			Heading(col.Take(24f, 10f), "难度", SLSongs.IsOwn(music.id) && music.musicDifficulties.Length == 0 ? "暂无谱面" : null);
 			MusicDifficulty[] have = Difficulties.Where(music.ExistDifficulty).ToArray();
 			const float cellGap = 6f, cellHeight = 58f;
 			// One row of cards; two when a row leaves a card narrower than its difficulty's name (six on a phone's pane).
@@ -1014,7 +1061,7 @@ namespace Sekai.SLPlayer
 			}
 			MasterMusicDifficulty md = music.GetMasterMusicDifficulty(difficulty);
 			SLRecords.Record best = SLRecords.Get(music.id, difficulty.ToString());
-			string bestLine = best == null ? "还没有成绩" : $"{RankText(best.Score, music.GetPlayLevelByDifficulty(difficulty), " · ")}最高 {best.Score:N0} · 最大连击 {best.MaxCombo}" + (best.AllPerfect ? " · ALL PERFECT" : best.FullCombo ? " · FULL COMBO" : string.Empty);
+			string bestLine = best == null ? "暂无成绩" : $"{RankText(best.Score, music.GetPlayLevelByDifficulty(difficulty), " · ")}最高 {best.Score:N0} · 最大连击 {best.MaxCombo}" + (best.AllPerfect ? " · ALL PERFECT" : best.FullCombo ? " · FULL COMBO" : string.Empty);
 			G.Line(col.Take(20f, 16f), (md != null ? $"物量 {md.totalNoteCount} · " : string.Empty) + bestLine, 12, G.TextDim);
 			DrawEditorEntry(ref col, music);
 
@@ -1074,7 +1121,7 @@ namespace Sekai.SLPlayer
 		private void DrawNames(ref G.Column col, MasterMusicAll music)
 		{
 			col.Space(10f);
-			Heading(col.Take(24f, 8f), "译名和别名", "都能用来搜索");
+			Heading(col.Take(24f, 8f), "译名和别名", "均可用于搜索");
 			string names = string.Join(" · ", new[] { SLNames.Chinese(music), SLNames.English(music) }.Where(n => n != null).Distinct(StringComparer.OrdinalIgnoreCase));
 			if (names.Length > 0) G.Paragraph(col.Take(G.ParagraphHeight(names, 13, col.W), 8f), names, 13, G.TextDim);
 			bool editing = GUI.GetNameOfFocusedControl() == AliasField;
@@ -1089,7 +1136,7 @@ namespace Sekai.SLPlayer
 			{
 				SaveAlias();
 			}
-			aliasText = G.TextField(col.Take(40f, 4f), AliasField, aliasText, 120, "加自己的别名，用逗号隔开");
+			aliasText = G.TextField(col.Take(40f, 4f), AliasField, aliasText, 120, "添加自定义别名，以逗号分隔");
 			G.Line(col.Take(18f, 8f), "译名 Moesekai（pjsk.moe）· 别名 Haruki", 12, G.TextFaint);
 		}
 
@@ -1121,7 +1168,7 @@ namespace Sekai.SLPlayer
 			G.Line(new Rect(box.x + 16f, box.y + 10f, box.width - 32f, 20f), (last.Replayed != null ? "重放 · " : "上一局 · ") + title + (Mathf.Approximately(last.Speed, 1f) ? string.Empty : $" · ×{last.Speed:0.##}") + (last.Perfect ? " · 完美演奏（不计成绩）" : last.Auto ? " · 自动演奏" : last.Replayed != null ? " · 不计成绩" : string.Empty), 12, G.TextDim);
 			if (r == null)
 			{
-				G.Line(new Rect(box.x + 16f, box.y + 32f, box.width - 32f, 24f), "没有完成（中途退出或失败）", 15, G.TextColor, true);
+				G.Line(new Rect(box.x + 16f, box.y + 32f, box.width - 32f, 24f), "未完成（中途退出或失败）", 15, G.TextColor, true);
 				return;
 			}
 			if (plain)
@@ -1143,14 +1190,14 @@ namespace Sekai.SLPlayer
 			// The rank and badges between the score and the share button, cut short (with a tip) rather than over the score.
 			float tailX = ScoreRight(box, score);
 			FitLabel(new Rect(tailX, box.y + 30f, box.xMax - 16f - (shareW > 0f ? shareW + 8f : 0f) - tailX, 34f), tail, 14, G.AccentInk, true, TextAnchor.MiddleRight);
-			if (lastPlay != null && G.Button(new Rect(box.xMax - 16f - shareW, box.y + 32f, shareW, 30f), "分享", ReSekaiIcon.Image, G.Look.Outline, false, "生成这一局的成绩图", null, 13))
+			if (lastPlay != null && G.Button(new Rect(box.xMax - 16f - shareW, box.y + 32f, shareW, 30f), "分享", ReSekaiIcon.Image, G.Look.Outline, false, "生成本局的成绩图", null, 13))
 			{
 				OpenShare(lastPlay);
 			}
 			G.Line(new Rect(box.x + 16f, box.y + 70f, box.width - 32f, 20f),
 				$"PERFECT {my.PerfectCount}  GREAT {my.GreatCount}  GOOD {my.GoodCount}  BAD {my.BadCount}  MISS {my.MissCount}", 12, G.TextColor, false, TextAnchor.MiddleLeft, ReSekaiFont.Mono);
 			string detail = was == null || same ? $"最大连击 {my.MaxCombo}  FAST {my.FastCount}  LATE {my.LateCount}  FLICK {my.FlickCount}"
-				: was.Length >= 7 ? $"原局 {was[0]:N0}  P {was[1]} GR {was[2]} GD {was[3]} B {was[4]} M {was[5]}  连击 {was[6]}" : "原局没有记下结果";
+				: was.Length >= 7 ? $"原局 {was[0]:N0}  P {was[1]} GR {was[2]} GD {was[3]} B {was[4]} M {was[5]}  连击 {was[6]}" : "原局未记录结果";
 			G.Line(new Rect(box.x + 16f, box.y + 96f, box.width - 32f, 20f), detail, 12, was != null && !same ? G.AccentInk : G.TextDim, false, TextAnchor.MiddleLeft, ReSekaiFont.Mono);
 		}
 
@@ -1159,19 +1206,22 @@ namespace Sekai.SLPlayer
 		{
 			Rect box = col.Take(124f, 18f);
 			G.Round(box, 14f, G.Raised);
-			string when = DateTimeOffset.FromUnixTimeMilliseconds(p.At).LocalDateTime.ToString("MM-dd HH:mm");
+			// The date and time once, with the year when it is not this one: the "(today's time or the date)" that followed
+			// only repeated it ("12-15 02:36（2026-12-15）", "02:36（02:36）").
+			DateTime at = DateTimeOffset.FromUnixTimeMilliseconds(p.At).LocalDateTime;
+			string when = at.ToString(at.Year == DateTime.Now.Year ? "MM-dd HH:mm" : "yyyy-MM-dd HH:mm");
 			string speed = Mathf.Approximately(p.Speed, 1f) || p.Speed <= 0f ? string.Empty : $" · ×{p.Speed:0.##}";
-			G.Line(new Rect(box.x + 16f, box.y + 10f, box.width - 32f, 20f), $"这个难度最近一次 · {when}（{Ago(p.At)}）{speed}", 12, G.TextDim);
+			G.Line(new Rect(box.x + 16f, box.y + 10f, box.width - 32f, 20f), $"本难度最近一次 · {when}{speed}", 12, G.TextDim);
 			string score = p.Score.ToString("N0");
 			G.Text(new Rect(box.x + 16f, box.y + 30f, box.width * 0.5f, 34f), score, 26, G.TextColor, true, TextAnchor.MiddleLeft, false, ReSekaiFont.Display);
 			bool replay = SLReplay.Has(p.At);
 			float bx = box.xMax - 16f - ShareWidth;
-			if (G.Button(new Rect(bx, box.y + 32f, ShareWidth, 30f), "分享", ReSekaiIcon.Image, G.Look.Outline, false, "生成这一局的成绩图", null, 13)) OpenShare(p);
+			if (G.Button(new Rect(bx, box.y + 32f, ShareWidth, 30f), "分享", ReSekaiIcon.Image, G.Look.Outline, false, "生成本局的成绩图", null, 13)) OpenShare(p);
 			if (replay)
 			{
 				float replayW = Mathf.Max(76f, G.ButtonWidth("重放", ReSekaiIcon.Play, 13, 30f));
 				bx -= replayW + 8f;
-				if (G.Button(new Rect(bx, box.y + 32f, replayW, 30f), "重放", ReSekaiIcon.Play, G.Look.Outline, false, "按原来的按键再演一遍（不计成绩）", null, 13))
+				if (G.Button(new Rect(bx, box.y + 32f, replayW, 30f), "重放", ReSekaiIcon.Play, G.Look.Outline, false, "按原局的按键重新演奏一遍（不计成绩）", null, 13))
 				{
 					string error = StartReplay(p);
 					if (error != null) launcher.Status = error;
@@ -1204,19 +1254,46 @@ namespace Sekai.SLPlayer
 				if (error != null) launcher.Status = error;
 			});
 			GUI.enabled = was;
+			if (download.On && !SLSongs.IsOwn(music.id))
+			{
+				bool online = launcher.Net == ReSekaiLauncher.NetState.Online;
+				if (Event.current.type == EventType.Layout) download.Refresh(musicId + "|" + vocalId, () => ready && vocalId != 0 ? SLDownloads.SongItem(music, new[] { vocalId }) : null, ready && !launcher.Busy);
+				// Where the words beside it would have no room left, its icon.
+				float dw = ReSekaiDownloadButton.Width(G.LargeControlHeight);
+				bool icon = left - r.x < dw + 150f;
+				if (icon) dw = G.LargeControlHeight;
+				if (left - r.x >= dw + 8f)
+				{
+					left -= dw + 10f;
+					download.Draw(new Rect(left, r.center.y - G.LargeControlHeight / 2f, dw, G.LargeControlHeight), online, () => SLDownloads.SongWith(music, vocalId), icon);
+				}
+			}
 			if (Event.current.type != EventType.Repaint) return;
 			float tw = left - r.x - 16f;
-			if (tw < 120f) return;
+			if (tw < 48f) return;
 			MasterMusicVocal vocal = (music.musicVocals ?? new MasterMusicVocal[0]).FirstOrDefault(v => v.id == vocalId);
-			string line = DifficultyLabel(difficulty) + " " + music.GetPlayLevelByDifficulty(difficulty) + (vocal != null ? " · " + VocalCaption(vocal) : string.Empty);
+			string line = DifficultyLabel(difficulty) + " " + music.GetPlayLevelByDifficulty(difficulty) + (vocal != null && tw >= 100f ? " · " + VocalCaption(vocal) : string.Empty);
+			if (!compact && tw < 100f)
+			{
+				// Room for the difficulty alone, on two lines.
+				string name = DifficultyLabel(difficulty);
+				int small = 14;
+				while (small > 10 && G.Measure(name, small, true, ReSekaiFont.Game) > tw) small--;
+				G.Line(new Rect(r.x, r.center.y - 20f, tw, 20f), name, small, G.TextColor, true, TextAnchor.MiddleLeft, ReSekaiFont.Game);
+				G.Line(new Rect(r.x, r.center.y, tw, 20f), "Lv." + music.GetPlayLevelByDifficulty(difficulty), 13, G.TextDim);
+				return;
+			}
+			// The version's name is long for some: smaller letters before it is cut.
+			int size = compact ? 13 : 14;
+			while (size > 11 && G.Measure(line, size, !compact, ReSekaiFont.Game) > tw) size--;
 			if (compact)
 			{
-				G.Line(new Rect(r.x, r.y, tw, r.height), line, 13, G.TextDim, false, TextAnchor.MiddleLeft, ReSekaiFont.Game);
+				G.Line(new Rect(r.x, r.y, tw, r.height), line, size, G.TextDim, false, TextAnchor.MiddleLeft, ReSekaiFont.Game);
 			}
 			else
 			{
-				G.Line(new Rect(r.x, r.center.y - 20f, tw, 22f), line, 14, G.TextColor, true, TextAnchor.MiddleLeft, ReSekaiFont.Game);
-				G.Line(new Rect(r.x, r.center.y + 1f, tw, 18f), SLSongs.IsOwn(music.id) ? SLSongs.ChartOf(music.id, difficulty.ToString())?.Title ?? "还没有谱面" : "2D 背景 · 资源在进入后由游戏的加载界面下载", 12, G.TextDim);
+				G.Line(new Rect(r.x, r.center.y - 20f, tw, 22f), line, size, G.TextColor, true, TextAnchor.MiddleLeft, ReSekaiFont.Game);
+				G.Line(new Rect(r.x, r.center.y + 1f, tw, 18f), SLSongs.IsOwn(music.id) ? SLSongs.ChartOf(music.id, difficulty.ToString())?.Title ?? "暂无谱面" : download.On ? download.Line("演奏") : "2D 背景 · 资源在进入后由游戏的加载界面下载", 12, G.TextDim);
 			}
 		}
 	}

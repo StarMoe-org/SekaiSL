@@ -56,7 +56,7 @@ namespace Sekai.SLPlayer
 			changed |= SwitchRow(col.Take(40f, 6f), "镜像谱面", settings.IsMirror, v => settings.IsMirror = v);
 			if (changed) SaveSettings();
 			DrawPlaySpeed(col.Take(44f, 2f));
-			if (!Mathf.Approximately(SLLaunch.SpeedSetting, 1f)) G.Line(col.Take(18f, 4f), "这个速度的成绩只进统计，不算最高纪录", 12, G.TextFaint);
+			if (!Mathf.Approximately(SLLaunch.SpeedSetting, 1f)) G.Line(col.Take(18f, 4f), "此速度下的成绩仅计入统计，不计入最高纪录", 12, G.TextFaint);
 			col.Space(6f);
 			Rect deck = col.Take(44f, 8f);
 			int power = SLDeck.Current.Power > 0 ? Mathf.Clamp(SLDeck.Current.Power, SLDeck.MinPower, SLDeck.MaxPower) : SLMock.DeckPower;
@@ -159,12 +159,12 @@ namespace Sekai.SLPlayer
 			changed |= DrawTiming(ref col);
 			// The game's ノーツの開始位置 (OptionLiveSetting): how much of the lane's far end shows no notes.
 			float hidden = Mathf.Round((1f - settings.NoteShowRate) * 100f);
-			if (FineStepper(ref col, "上隐 %", ref hidden, 0f, 100f, HiddenSteps, "F0"))
+			if (FineStepper(ref col, "上方隐藏 %", ref hidden, 0f, 100f, HiddenSteps, "F0"))
 			{
 				settings.SetNoteShowRate(hidden);
 				changed = true;
 			}
-			G.Line(col.Take(18f, 8f), "隐藏轨道上方的音符：0 不隐藏，越大出现得越晚", 12, G.TextFaint);
+			G.Line(col.Take(18f, 8f), "隐藏轨道上方的音符：0 为不隐藏，数值越大出现得越晚", 12, G.TextFaint);
 			return changed;
 		}
 
@@ -249,7 +249,7 @@ namespace Sekai.SLPlayer
 				changed = true;
 			}
 			changed |= SwitchRow(col.Take(40f, 2f), "AP 特效", settings.UseAllPerfectEffect, v => settings.UseAllPerfectEffect = v);
-			G.Line(col.Take(18f, 8f), "到目前为止全是 PERFECT 时，连击数变成彩色", 12, G.TextFaint);
+			G.Line(col.Take(18f, 8f), "截至当前全部为 PERFECT 时，连击数显示为彩色", 12, G.TextFaint);
 			changed |= SwitchRow(col.Take(40f, 2f), "技能提示", !settings.HiddenSkillAndPraise, v => settings.HiddenSkillAndPraise = !v);
 			G.Line(col.Take(18f, 8f), "发动技能时显示的文字", 12, G.TextFaint);
 			if (Application.isMobilePlatform)
@@ -258,8 +258,8 @@ namespace Sekai.SLPlayer
 				// judged at the song time of the frame that reads it, so 120 frames halve that step. On a computer vsync sets the rate.
 				changed |= SwitchRow(col.Take(40f, 2f), "120 帧", settings.Use120FPS, v => settings.Use120FPS = v);
 				if (refresh120 < 0f) refresh120 = SLAndroidFiles.RefreshRate(120f, false);
-				string note = refresh120 > 0f ? $"按帧判定，120 帧把每帧 17 ms 减半；演奏时请求 {refresh120:0} Hz（小米等系统只给白名单应用高刷时仍是 60）"
-					: "这台设备现在没有 120 Hz 的屏幕模式（系统设置里的刷新率），打开也是 60 帧";
+				string note = refresh120 > 0f ? $"按帧判定，120 帧可将每帧约 17 ms 的间隔减半；演奏时请求 {refresh120:0} Hz（部分系统仅对白名单应用开放高刷新率，此时仍为 60 Hz）"
+					: "此设备当前没有 120 Hz 的屏幕模式（见系统设置中的刷新率），开启后仍为 60 帧";
 				G.Paragraph(col.Take(G.ParagraphHeight(note, 12, col.W), 8f), note, 12, G.TextFaint);
 			}
 			return changed;
@@ -275,12 +275,12 @@ namespace Sekai.SLPlayer
 			if (SLLiveHud.On)
 			{
 				Rect sideRow = col.Take(36f, 6f);
-				G.Text(new Rect(sideRow.x, sideRow.y, sideRow.width * 0.45f, sideRow.height), "放在", 13, G.TextDim);
+				G.Text(new Rect(sideRow.x, sideRow.y, sideRow.width * 0.45f, sideRow.height), "位置", 13, G.TextDim);
 				int pickedSide = G.Segmented(new Rect(sideRow.xMax - Mathf.Min(200f, sideRow.width * 0.55f), sideRow.y + 2f, Mathf.Min(200f, sideRow.width * 0.55f), sideRow.height - 4f),
 					new[] { "左下", "右下" }, SLLiveHud.Side, 13);
 				if (pickedSide >= 0 && pickedSide != SLLiveHud.Side) SLLiveHud.Side = pickedSide;
 			}
-			G.Line(col.Take(18f, 8f), "演奏时在角落显示最近音符的偏差，整体偏早边框变蓝，偏晚变橙", 12, G.TextFaint);
+			G.Line(col.Take(18f, 8f), "演奏时在角落显示最近音符的偏差；整体偏早时边框变蓝，偏晚时变橙", 12, G.TextFaint);
 			return changed;
 		}
 
@@ -310,9 +310,9 @@ namespace Sekai.SLPlayer
 			VolumeSettingData live = Volumes.LiveVolume;
 			Heading(col.Take(24f, 10f), "演奏音量", null);
 			VolumeRow(ref col, "歌曲", ref live.Bgm);
-			if (VolumeRow(ref col, "打击音", ref live.Se)) tapVolumeChanged = true;
+			if (VolumeRow(ref col, "打击音效", ref live.Se)) tapVolumeChanged = true;
 			VolumeRow(ref col, "语音", ref live.Voice);
-			G.Line(col.Take(18f, 8f), "打击音调完会响一声；语音是 FULL COMBO、ALL PERFECT 的喊声", 12, G.TextFaint);
+			G.Line(col.Take(18f, 8f), "调整打击音效后会试听一次；语音为 FULL COMBO、ALL PERFECT 的喊声", 12, G.TextFaint);
 		}
 
 		private void DrawPanelVolume(ref G.Column col)
@@ -403,7 +403,7 @@ namespace Sekai.SLPlayer
 			}
 		}
 
-		private static readonly string[] TapTests = { "点按", "滑键", "长按", "追踪" };
+		private static readonly string[] TapTests = { "点按", "滑键", "长条", "追踪" };
 
 		/// <summary>One of the picked set's tap sounds, as loud as in a live; a long one stops after two seconds, as in the game.</summary>
 		private async UniTaskVoid PlayTapSoundAsync(string cue, bool isLong)
@@ -444,7 +444,7 @@ namespace Sekai.SLPlayer
 			catch (Exception ex)
 			{
 				Debug.LogWarning($"[SekaiSL] tap sound {cue}: {ex.Message}");
-				if (this != null) launcher.Say("打击音效载入失败：" + ex.Message);
+				if (this != null) launcher.Say("打击音效载入失败：" + SLCharts.Reason(ex));
 			}
 			finally
 			{
@@ -474,9 +474,9 @@ namespace Sekai.SLPlayer
 		{
 			Heading(col.Take(24f, 10f), "演奏", null);
 			DrawPlaySpeed(col.Take(44f, 2f));
-			G.Line(col.Take(18f, 8f), Mathf.Approximately(SLLaunch.SpeedSetting, 1f) ? "变速不变调；不是 1.00 时成绩不算最高纪录" : "变速不变调；这个速度的成绩只进统计，不算最高纪录", 12, G.TextFaint);
-			SwitchRow(col.Take(40f, 2f), "音符流速跟着变速", SLLaunch.NoteSpeedFollows, v => SLLaunch.NoteSpeedFollows = v);
-			G.Line(col.Take(18f, 8f), "开：变速时音符落下的快慢和 1.00 一样", 12, G.TextFaint);
+			G.Line(col.Take(18f, 8f), Mathf.Approximately(SLLaunch.SpeedSetting, 1f) ? "变速不变调；速度不为 1.00 时成绩不计入最高纪录" : "变速不变调；此速度下的成绩仅计入统计，不计入最高纪录", 12, G.TextFaint);
+			SwitchRow(col.Take(40f, 2f), "音符流速随变速调整", SLLaunch.NoteSpeedFollows, v => SLLaunch.NoteSpeedFollows = v);
+			G.Line(col.Take(18f, 8f), "开启：变速时音符下落快慢与 1.00 倍速相同", 12, G.TextFaint);
 			// The game's デフォルト楽曲 (OptionSystemSetting): which version a song starts on.
 			int version = Choice(col.Take(44f, 2f), "默认版本", Mathf.Clamp(Volumes.DefaultMusicVer, 0, 1), DefaultVersions);
 			if (version != Volumes.DefaultMusicVer)
@@ -488,7 +488,7 @@ namespace Sekai.SLPlayer
 				EnsureVocal();
 				SavePicks();
 			}
-			G.Line(col.Take(18f, 8f), "选中一首歌时先用哪个演唱版本", 12, G.TextFaint);
+			G.Line(col.Take(18f, 8f), "选择歌曲时默认使用的演唱版本", 12, G.TextFaint);
 		}
 
 		private static readonly string[] DefaultVersions = { "SEKAI ver.", "虚拟歌手 ver." };
@@ -516,7 +516,7 @@ namespace Sekai.SLPlayer
 			if (bindSlot >= 0) ReSekaiInput.NoteTyping(); // the arrows, Return and Esc belong to the key being set
 			Rect head = col.Take(24f, 12f);
 			float reset = SLKeys.IsDefault ? 0f : G.ButtonWidth("恢复默认", ReSekaiIcon.None, 13, 30f);
-			Heading(new Rect(head.x, head.y, head.width - reset - 8f, head.height), "按键", "点一个键，再按新的键");
+			Heading(new Rect(head.x, head.y, head.width - reset - 8f, head.height), "按键", "点击要修改的键，再按下新的键");
 			if (reset > 0f && G.Button(new Rect(head.xMax - reset, head.y - 3f, reset, 30f), "恢复默认", ReSekaiIcon.None, G.Look.Line, false, "点按 S D F J K L，滑键 W E R U I O", null, 13))
 			{
 				SLKeys.ResetKeys();
@@ -524,13 +524,13 @@ namespace Sekai.SLPlayer
 				bindNote = null;
 			}
 			// The same width for both names, so the keys of a lane stand over each other; in a narrow column the names go above the keys.
-			const string flicks = "滑键", taps = "点按、长按";
+			const string flicks = "滑键", taps = "点按、长条";
 			const float need = SLKeys.Lanes * (50f + KeyGap) - KeyGap;
 			float labelWidth = LabelColumn(col.W, taps, need);
 			if (col.W - labelWidth < need) labelWidth = 0f;
 			KeyCaps(ref col, flicks, SLKeys.Lanes, labelWidth);
 			KeyCaps(ref col, taps, 0, labelWidth);
-			string note = bindNote ?? (bindSlot >= 0 ? $"按下「{SlotName(bindSlot)}」的新键，Esc 取消" : "从左到右是第 1–6 条轨道，Esc 暂停\n鼠标也能打：点按、按住，拖动是滑键");
+			string note = bindNote ?? (bindSlot >= 0 ? $"按下「{SlotName(bindSlot)}」的新键，Esc 取消" : "从左到右依次为第 1–6 条轨道，Esc 暂停\n也可用鼠标演奏：点击为点按，按住为长条，拖动为滑键");
 			G.Paragraph(col.Take(G.ParagraphHeight(note, 12, col.W), 8f), note, 12, bindSlot >= 0 || bindNote != null ? G.TextColor : G.TextFaint);
 		}
 
@@ -586,11 +586,11 @@ namespace Sekai.SLPlayer
 			}
 			if (!SLKeys.Bindable(key))
 			{
-				bindNote = $"{SLKeys.Label(key)} 不能用来演奏，换一个键；Esc 取消";
+				bindNote = $"{SLKeys.Label(key)} 不能用于演奏，请换一个键；Esc 取消";
 				return;
 			}
 			int other = SLKeys.Bind(bindSlot, key);
-			bindNote = other >= 0 ? $"{SLKeys.Label(key)} 原来是「{SlotName(other)}」，两个键互换了" : null;
+			bindNote = other >= 0 ? $"{SLKeys.Label(key)} 原为「{SlotName(other)}」，两个键已互换" : null;
 			bindSlot = -1;
 		}
 
@@ -698,7 +698,7 @@ namespace Sekai.SLPlayer
 			Rect box = new Rect(r.x + labelWidth, r.y, r.width - labelWidth, r.height);
 			G.Round(box, 12f, G.Raised);
 			if (skinPreview != null) GUI.DrawTexture(new Rect(box.x + 8f, box.y + 6f, box.width - 16f, box.height - 12f), skinPreview, UnityEngine.ScaleMode.ScaleToFit);
-			else G.Text(box, skinPreviewLoading ? "正在载入预览…" : "没有预览", 12, G.TextFaint, false, TextAnchor.MiddleCenter);
+			else G.Text(box, skinPreviewLoading ? "正在载入预览…" : "暂无预览", 12, G.TextFaint, false, TextAnchor.MiddleCenter);
 		}
 
 		/// <summary>A long note or a guide at the picked opacity, over the game's piece of lane.</summary>

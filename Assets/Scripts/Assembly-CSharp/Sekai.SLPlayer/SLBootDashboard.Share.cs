@@ -13,7 +13,7 @@ namespace Sekai.SLPlayer
 	/// <summary>
 	/// The share card of one play: a picture (landscape 1600×900 or portrait 1080×1350, light or dark, see
 	/// SLBootDashboard.ShareCards) with the song, the score, the judgments, how far from AP and FC and the offsets. It is drawn with the same GUI as the panel into a render texture and read back as a PNG; the dialog
-	/// shows it before it is saved (Windows: a save dialog; Android: Pictures/SekaiSL, or the system share sheet).
+	/// shows it before it is saved (Windows: a save dialog; Android: Pictures/SekaiSL, or the system share sheet; a Mac: ~/Pictures/SekaiSL).
 	/// </summary>
 	public partial class SLBootDashboard
 	{
@@ -149,7 +149,7 @@ namespace Sekai.SLPlayer
 			catch (Exception ex)
 			{
 				Debug.LogException(ex);
-				shareError = "生成失败：" + ex.Message;
+				shareError = "生成失败：" + SLCharts.Reason(ex);
 			}
 		}
 
@@ -329,8 +329,10 @@ namespace Sekai.SLPlayer
 				}
 				else
 				{
-					path = Path.Combine(SLCharts.ExportDir, name);
-					Directory.CreateDirectory(SLCharts.ExportDir);
+					// Pictures/SekaiSL on a Mac; elsewhere the export folder as before (Android hands it on from there).
+					string folder = SLCharts.PictureDir;
+					path = Path.Combine(folder, name);
+					Directory.CreateDirectory(folder);
 					File.WriteAllBytes(path, png);
 					if (SLAndroidFiles.Active) path = share ? SLAndroidFiles.Share(path, ShareFolder, "image/png") : SLAndroidFiles.Publish(path, ShareFolder, "image/png");
 				}
@@ -338,10 +340,13 @@ namespace Sekai.SLPlayer
 			catch (Exception ex)
 			{
 				Debug.LogException(ex);
-				error = "保存失败：" + ex.Message;
+				error = "保存失败：" + SLCharts.Reason(ex);
 			}
 			launcher.Status = error ?? (share ? "已保存并打开分享：" : "已保存：") + path;
+			// A Mac only says where the picture went: opening the folder brought the Finder to the front after every save.
+#if !(UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX)
 			if (error == null && !SLFileDialog.Supported && !SLAndroidFiles.Active) SLFileDialog.OpenFolder(SLCharts.ExportDir);
+#endif
 		}
 
 		/// <summary>

@@ -231,7 +231,7 @@ namespace Sekai.SLPlayer
 			SLPack.Media m = SLPack.Sniff(d);
 			if (!SLPack.IsPicture(m))
 			{
-				warnings?.Add((m == SLPack.Media.Webp ? "webp" : "这种") + " 封面读不了，换成 png 或 jpg");
+				warnings?.Add("无法读取" + (m == SLPack.Media.Webp ? " webp 封面" : "此格式的封面") + "，请换用 png 或 jpg 格式");
 				return;
 			}
 			if (song.Jacket != null) File.Delete(Path.Combine(song.Folder, song.Jacket));
