@@ -141,6 +141,10 @@ namespace ReSekai
 			public Action<string> Stopped;
 			/// <summary>True while the page syncs or loads: the manifest may be replaced.</summary>
 			public Func<bool> Busy;
+			/// <summary>The asset version an item's files are of, in an app whose items come from several servers; null: Japan's.</summary>
+			public Func<Item, string> Version;
+			/// <summary>The item's files are those of a server it is not played from any more (that one was switched off); null: never.</summary>
+			public Func<Item, bool> Elsewhere;
 		}
 
 		[JsonObject(MemberSerialization.OptIn)]
@@ -230,6 +234,8 @@ namespace ReSekai
 
 		private static global::Sekai.AssetBundleManager Bundles => CP.SingletonMonoBehaviour<global::Sekai.AssetBundleManager>.Instance;
 
+		private static string VersionOf(Item item) => host?.Version != null ? host.Version(item) : checkedVersion;
+
 		private static string AssetVersion => global::Sekai.EnvironmentConfig.VersionData?.AssetVersion ?? string.Empty;
 
 		// ------------------------------------------------------------------ settings
@@ -311,7 +317,7 @@ namespace ReSekai
 			checkedOnce = false;
 			try
 			{
-				await LookAgainAsync(checkedVersion);
+				await LookAgainAsync();
 			}
 			finally
 			{
@@ -320,7 +326,7 @@ namespace ReSekai
 			}
 		}
 
-		private static async UniTask LookAgainAsync(string version)
+		private static async UniTask LookAgainAsync()
 		{
 			Item[] items = Data.done.ToArray();
 			var files = new Dictionary<string, string>();
@@ -348,7 +354,7 @@ namespace ReSekai
 			here.UnionWith(found);
 			// Finished between the look and now.
 			here.UnionWith(before.Where(n => File.Exists(files[n])));
-			foreach (Item item in Data.queue.Where(i => i.State != State.Failed && i.listed != null && i.listed != version).ToList())
+			foreach (Item item in Data.queue.Where(i => i.State != State.Failed && i.listed != null && i.listed != VersionOf(i)).ToList())
 			{
 				// Listed for the version before: from the list on again.
 				foreach (Transfer t in running.Where(t => t.Item == item).ToList()) Abort(t, keepPart: false);
@@ -361,6 +367,7 @@ namespace ReSekai
 			foreach (Item item in items)
 			{
 				if (!Data.done.Contains(item)) continue;
+				string version = VersionOf(item);
 				bool updated = item.asset != version;
 				item.Missing = item.bundles.Concat(updated && item.refused != null ? item.refused : new List<string>()).Where(b => files.ContainsKey(b) && !found.Contains(b)).Distinct().ToList();
 				if (item.Missing.Count > 0 && item.time <= emptied)
@@ -368,6 +375,13 @@ namespace ReSekai
 					// The whole cache was emptied since, by this or another app: deleted, not out of date.
 					Data.done.Remove(item);
 					Touch();
+					continue;
+				}
+				if (IsElsewhere(item))
+				{
+					// Not by itself: it would all be downloaded once more.
+					item.Missing = item.bundles.ToList();
+					item.State = State.Stale;
 					continue;
 				}
 				item.State = item.Missing.Count > 0 ? State.Stale : State.Done;
@@ -379,8 +393,11 @@ namespace ReSekai
 				if (item.State == State.Stale && updated && AutoUpdate && Update(item)) queued++;
 			}
 			Index();
-			if (queued > 0) Debug.Log($"[ReSekaiDownloads] {queued} items to update for {version}");
+			if (queued > 0) Debug.Log($"[ReSekaiDownloads] {queued} items to update for {checkedVersion}");
 		}
+
+		/// <summary>Its files are of a server that is switched off.</summary>
+		public static bool IsElsewhere(Item item) => host?.Elsewhere?.Invoke(item) == true;
 
 		/// <summary>
 		/// Once: what was played before there was a queue counts as downloaded when all its files are here.
@@ -427,7 +444,7 @@ namespace ReSekai
 			if (names == null || Find(item.kind, item.key) != null || !names.All(IsHere)) return false;
 			item.bundles = names.ToList();
 			item.bytes = SizeOf(names);
-			item.asset = checkedVersion;
+			item.asset = VersionOf(item);
 			item.time = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 			item.State = State.Done;
 			gone.Remove(item.Id);
@@ -984,7 +1001,7 @@ namespace ReSekai
 				item.FilesDone = 0;
 				item.doneBytes = 0L;
 				item.Total = SizeOf(item.pending);
-				item.listed = checkedVersion;
+				item.listed = VersionOf(item);
 				item.State = State.Downloading;
 				netFailures = 0;
 				Touch();
@@ -1397,7 +1414,7 @@ namespace ReSekai
 			Action then = item.then;
 			item.then = null;
 			item.State = State.Done;
-			item.asset = item.listed ?? checkedVersion;
+			item.asset = item.listed ?? VersionOf(item);
 			item.time = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 			item.error = null;
 			item.pending = null;
@@ -1607,13 +1624,12 @@ namespace ReSekai
 			}
 			HashSet<string> known = await StemsAsync();
 			var listed = new HashSet<string>(uses.Keys.Concat(coming).Concat(theirs).Select(Stem), StringComparer.OrdinalIgnoreCase);
-			string bundles = ReSekaiPaths.Bundles, patched = ReSekaiPaths.Patched, manifest = ReSekaiPaths.Manifest, master = ReSekaiPaths.Master,
-				servers = Path.Combine(ReSekaiPaths.Cache, "servers"), root = ReSekaiPaths.Cache;
-			long free = FreeSpace(root);
+			string remoteRoot = ReSekaiPaths.RemoteCache, remoteProduct = ReSekaiApp.Product;
+			long free = FreeSpace(ReSekaiPaths.Cache);
 			return await UniTask.RunOnThreadPool(() =>
 			{
 				var u = new Usage { Free = free, Count = number, OtherApps = apps.Where(a => a.Value.Count > 0).Select(a => a.Key).ToArray() };
-				foreach ((string path, long size) in FilesOf(bundles))
+				foreach ((string path, long size) in ServerFiles("bundles"))
 				{
 					if (uses.TryGetValue(path, out int count))
 					{
@@ -1631,7 +1647,7 @@ namespace ReSekai
 					else if (theirs.Contains(path) || !known.Contains(Stem(path)) || listed.Contains(Stem(path))) u.Other += size;
 					else u.Loose += size;
 				}
-				foreach ((string path, long size) in FilesOf(patched))
+				foreach ((string path, long size) in ServerFiles("patched"))
 				{
 					string file = path.Substring(path.LastIndexOf('/') + 1);
 					u.Converted += size;
@@ -1641,7 +1657,24 @@ namespace ReSekai
 						u.Copies[prefix] = (u.Copies.TryGetValue(prefix, out long have) ? have : 0L) + size;
 					}
 				}
-				u.Data += FilesOf(manifest).Concat(FilesOf(master)).Concat(FilesOf(servers)).Sum(f => f.size);
+				u.Data += ServerFiles("master", "manifest", "thumbnail", "cache").Sum(f => f.size);
+				if (Directory.Exists(remoteRoot))
+				{
+					try
+					{
+						foreach (string sub in Directory.EnumerateDirectories(remoteRoot))
+						{
+							long bytes = FilesOf(sub).Sum(f => f.size);
+							if (string.Equals(Path.GetFileName(sub), remoteProduct, StringComparison.OrdinalIgnoreCase)) u.Loose += bytes;
+							else u.Other += bytes;
+						}
+						foreach (FileInfo file in new DirectoryInfo(remoteRoot).EnumerateFiles("*", SearchOption.TopDirectoryOnly))
+						{
+							try { u.Other += file.Length; } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+						}
+					}
+					catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+				}
 				return u;
 			});
 
@@ -1650,6 +1683,12 @@ namespace ReSekai
 				string path = PathOf(name);
 				if (path != null) counts[path] = (counts.TryGetValue(path, out int n) ? n : 0) + 1;
 			}
+		}
+
+		/// <summary>The files in these folders of every server.</summary>
+		private static IEnumerable<(string path, long size)> ServerFiles(params string[] kinds)
+		{
+			return ReSekaiPaths.KnownServers().SelectMany(server => kinds.SelectMany(kind => FilesOf(ReSekaiPaths.Folder(server, kind))));
 		}
 
 		/// <summary>The files of a folder as ReSekaiPaths names them ("/" inside), with their sizes.</summary>
@@ -1751,14 +1790,13 @@ namespace ReSekai
 			string[] files = names.Select(Bundles.GetServerBundlePath).Where(p => p != null).ToArray();
 			Index();
 			Save();
-			string patched = ReSekaiPaths.Patched;
 			return await Deleting(async () =>
 			{
 				here.ExceptWith(names);
 				(long, int) result = await UniTask.RunOnThreadPool(() =>
 				{
 					var prefixes = new HashSet<string>(files.Select(ReSekaiBundlePatcher.PatchedPrefix));
-					return Remove(files.Concat(FilesOf(patched).Select(f => f.path).Where(p => IsCopyOf(p, prefixes))));
+					return Remove(files.Concat(ServerFiles("patched").Select(f => f.path).Where(p => IsCopyOf(p, prefixes))));
 				});
 				here.ExceptWith(names);
 				return result;
@@ -1798,8 +1836,7 @@ namespace ReSekai
 		/// <summary>The converted copies: made again when they are needed.</summary>
 		public static async UniTask<(long freed, int kept)> DeleteCopiesAsync()
 		{
-			string patched = ReSekaiPaths.Patched;
-			(long, int) result = await UniTask.RunOnThreadPool(() => Remove(FilesOf(patched).Select(f => f.path)));
+			(long, int) result = await UniTask.RunOnThreadPool(() => Remove(ServerFiles("patched").Select(f => f.path)));
 			Version++;
 			return result;
 		}
@@ -1819,16 +1856,29 @@ namespace ReSekai
 				if (path != null) listed.Add(Stem(path));
 			}
 			listed.UnionWith(Kept().Select(Stem));
-			string bundles = ReSekaiPaths.Bundles, patched = ReSekaiPaths.Patched;
+			string remoteMine = Path.Combine(ReSekaiPaths.RemoteCache, ReSekaiApp.Product);
 			return await Deleting(async () =>
 			{
 				var gone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 				(long, int) result = await UniTask.RunOnThreadPool(() =>
 				{
-					string[] loose = FilesOf(bundles).Select(f => f.path).Where(p => !p.EndsWith(".part", StringComparison.Ordinal) && known.Contains(Stem(p)) && !listed.Contains(Stem(p))).ToArray();
+					string[] loose = ServerFiles("bundles").Select(f => f.path).Where(p => !p.EndsWith(".part", StringComparison.Ordinal) && known.Contains(Stem(p)) && !listed.Contains(Stem(p))).ToArray();
 					gone.UnionWith(loose);
 					var prefixes = new HashSet<string>(loose.Select(ReSekaiBundlePatcher.PatchedPrefix));
-					(long, int) removed = Remove(loose.Concat(FilesOf(patched).Select(f => f.path).Where(p => IsCopyOf(p, prefixes))));
+					(long, int) removed = Remove(loose.Concat(ServerFiles("patched").Select(f => f.path).Where(p => IsCopyOf(p, prefixes))).Concat(FilesOf(remoteMine).Select(f => f.path)));
+					if (Directory.Exists(remoteMine))
+					{
+						try
+						{
+							foreach (DirectoryInfo sub in new DirectoryInfo(remoteMine).GetDirectories("*", SearchOption.AllDirectories).OrderByDescending(d => d.FullName.Length))
+							{
+								try { if (!sub.EnumerateFileSystemInfos().Any()) sub.Delete(); }
+								catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+							}
+							if (!Directory.EnumerateFileSystemEntries(remoteMine).Any()) Directory.Delete(remoteMine);
+						}
+						catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+					}
 					gone.RemoveWhere(File.Exists);
 					return removed;
 				});

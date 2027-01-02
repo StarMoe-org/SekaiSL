@@ -12,6 +12,8 @@ using Sekai.MusicScoreMaker.Common;
 using Sekai.MusicScoreMaker.Ingame.Models;
 using Sekai.MusicScoreMaker.Ingame.Utilities;
 using UnityEngine;
+using NBT = Sekai.MusicScoreMaker.Ingame.Models.MusicScoreNoteBase.NoteBaseType;
+using NoteCategory = Sekai.Live.NoteCategory;
 
 namespace Sekai.SLPlayer
 {
@@ -324,7 +326,7 @@ namespace Sekai.SLPlayer
 		}
 
 		/// <summary>Chart text as the game writes it (JSON) or as the server stores it (gzip + base64).</summary>
-		private static MusicScoreMakerData Read(string text, out string error)
+		private static MusicScoreMakerData Read(string text, out string error, List<string> warnings = null)
 		{
 			error = null;
 			text = text.Trim().TrimStart('\uFEFF');
@@ -390,11 +392,69 @@ namespace Sekai.SLPlayer
 			}
 			data.MigrateToCurrentVersion();
 			data.InitializeIdCount();
+			CloseSlides(data, warnings);
 			return data;
 		}
 
+		/// <summary>
+		/// Gives every slide and guide an end. The game's editor never makes one without, so the live does not expect it: such a
+		/// note fails in every frame, and the input of all notes with it (user report, 2027-01-01). A start on its own becomes
+		/// the single note it looks like, or goes when it is neither seen nor judged; a last point that is no end becomes one.
+		/// </summary>
+		private static void CloseSlides(MusicScoreMakerData data, List<string> warnings)
+		{
+			if (data.NoteList == null) return;
+			var byId = new Dictionary<int, MusicScoreNoteBase>();
+			foreach (MusicScoreNoteBase n in data.NoteList)
+			{
+				if (n != null) byId[n.id] = n;
+			}
+			var gone = new List<MusicScoreNoteBase>();
+			int alone = 0;
+			foreach (MusicScoreNoteBase root in byId.Values)
+			{
+				NBT kind = root.noteBaseType;
+				if (root.previousConnectionId != -1 || kind != NBT.Long && kind != NBT.FrictionLong && kind != NBT.FrictionHideLong && kind != NBT.Guide) continue;
+				MusicScoreNoteBase last = root;
+				var seen = new HashSet<int> { root.id };
+				while (byId.TryGetValue(last.nextConnectionId, out MusicScoreNoteBase next) && seen.Add(next.id)) last = next;
+				last.nextConnectionId = -1;
+				if (last == root) alone++;
+				switch (last.noteBaseType)
+				{
+				case NBT.Long:
+				case NBT.Connection:
+					End(last, last == root ? NoteCategory.Normal : NoteCategory.Long, NBT.Normal);
+					break;
+				case NBT.FrictionLong:
+					End(last, NoteCategory.Friction, NBT.Friction);
+					break;
+				case NBT.FrictionHideLong:
+				case NBT.HiddenConnection:
+				case NBT.LongHoldCombo:
+					if (last == root) gone.Add(root);
+					else End(last, NoteCategory.FrictionHide, NBT.FrictionHide);
+					break;
+				case NBT.Guide:
+				case NBT.GuideHiddenConnection:
+					if (last == root) gone.Add(root);
+					else End(last, NoteCategory.Guide, NBT.GuideEnd);
+					break;
+				}
+			}
+			if (gone.Count > 0) data.RemoveNoteRange(gone);
+			if (alone > 0) warnings?.Add($"{alone} 条长条或辅助线缺少结尾，已转为单个音符或移除");
+		}
+
+		private static void End(MusicScoreNoteBase n, NoteCategory category, NBT kind)
+		{
+			n.category = category;
+			n.noteBaseType = kind;
+			n.isSkip = false;
+		}
+
 		/// <summary>A chart's JSON; throws when it is not one.</summary>
-		public static MusicScoreMakerData Parse(string json) => Read(json, out string error) ?? throw new ImportException(error);
+		public static MusicScoreMakerData Parse(string json, List<string> warnings = null) => Read(json, out string error, warnings) ?? throw new ImportException(error);
 
 		/// <summary>An import that failed; the message is for the user.</summary>
 		public sealed class ImportException : Exception
@@ -449,7 +509,7 @@ namespace Sekai.SLPlayer
 				if (!text.StartsWith("{", StringComparison.Ordinal) && LooksLikeSus(text))
 				{
 					if (songId <= 0) throw new NeedSongException("SUS 谱面中未注明对应的歌曲");
-					MusicScoreMakerData sus = await ReadSusAsync(text, songId, ct);
+					MusicScoreMakerData sus = await ReadSusAsync(text, songId, ct, warnings);
 					if (!text.StartsWith(SLSus.DialectLine, StringComparison.Ordinal) && UsesCommunityMarkers(text)) warnings.Add("这份 SUS 用了 1x3 / 1x4：游戏里它们是附着点标记和技能，社区工具里是 trace 和伤害音符；按游戏的意思导入，社区谱面建议用 USC");
 					Match title = Regex.Match(text, @"^\s*#TITLE\s+""(?<t>[^""]*)""", RegexOptions.Multiline);
 					string t = title.Success && title.Groups["t"].Value.Trim().Length > 0 ? title.Groups["t"].Value.Trim() : Path.GetFileNameWithoutExtension(path);
@@ -472,14 +532,16 @@ namespace Sekai.SLPlayer
 						if (songId <= 0) throw new NeedSongException("USC 谱面中未注明对应的歌曲");
 						(List<MusicScoreNoteBase> notes, List<MusicScoreEventData> events) = SLUsc.Read(doc, warnings);
 						if (notes.Count == 0) throw new ImportException("USC 里没有音符");
-						// Through SUS: the game's own parser builds the editor's data, as for an official chart.
-						string viaSus = SLSus.Write(notes, events, null, warnings);
-						MusicScoreMakerData usc = await ReadSusAsync(viaSus, songId, ct);
+						// Through SUS: the game's own parser builds the editor's data, as for an official chart. Not the notes: SUS
+						// holds one note per position and left lane and 16 slides at once, so slides that meet lost their ends.
+						MusicScoreMakerData usc = await ReadSusAsync(SLSus.Write(notes, events, null, new List<string>()), songId, ct, null);
+						TakeNotes(usc, notes);
+						CloseSlides(usc, warnings);
 						return Create(usc, Path.GetFileNameWithoutExtension(path), songId, difficulty, 0, "import:" + name);
 					}
 					if (doc?["entities"] is JArray) throw new ImportException("无法读取 Sonolus 关卡数据：请先在 UniPjsk 中导出为 OpenSekai 的 zip 或 JSON");
 				}
-				return CreateFor(Parse(text), Path.GetFileNameWithoutExtension(path), songId, difficulty, "import:" + name, null);
+				return CreateFor(Parse(text, warnings), Path.GetFileNameWithoutExtension(path), songId, difficulty, "import:" + name, null);
 			}
 			catch (SLPack.PackException ex)
 			{
@@ -502,7 +564,7 @@ namespace Sekai.SLPlayer
 
 		private static async UniTask<Entry> ImportPackAsync(SLPack p, string file, int songId, List<string> warnings, Action<string> status, CancellationToken ct)
 		{
-			MusicScoreMakerData data = Parse(p.Chart.ToString(Formatting.None));
+			MusicScoreMakerData data = Parse(p.Chart.ToString(Formatting.None), warnings);
 			string title = p.ScoreTitle.Length > 0 ? p.ScoreTitle : Path.GetFileNameWithoutExtension(file);
 			if (p.Audio == null) return CreateFor(data, title, songId, p.Difficulty, "import:" + file, p);
 			float bpm = (data.MusicScoreEventDataList ?? new List<MusicScoreEventData>()).Where(e => e.eventType == MusicScoreEventType.BPM && e.changeValue is double).OrderBy(e => e.ticks).Select(e => (float)(double)e.changeValue).FirstOrDefault();
@@ -548,7 +610,7 @@ namespace Sekai.SLPlayer
 		/// signatures and skill / fever events come from its info chart. Unlike there, the chart's own speed changes stay:
 		/// they are the chart author's.
 		/// </summary>
-		private static async UniTask<MusicScoreMakerData> ReadSusAsync(string text, int musicId, CancellationToken ct)
+		private static async UniTask<MusicScoreMakerData> ReadSusAsync(string text, int musicId, CancellationToken ct, List<string> warnings)
 		{
 			if (CP.SingletonMonoBehaviour<MasterDataManager>.Instance.GetMasterMusicAll(musicId) == null) throw new ImportException($"不存在此歌曲：{musicId}");
 			// The parser splits on '\n' and its speed and volume patterns expect the '\r' of the official files (CRLF).
@@ -556,7 +618,7 @@ namespace Sekai.SLPlayer
 			Sekai.Live.MusicScore score;
 			try
 			{
-				score = new Sekai.SUS.Converter().Convert(text, isNeedCombo: false, false);
+				score = new Sekai.SUS.Converter { KeepMeetingSlides = true }.Convert(text, isNeedCombo: false, false);
 			}
 			catch (Exception ex)
 			{
@@ -578,8 +640,29 @@ namespace Sekai.SLPlayer
 			data.DiscardDifficultyScoreInfo();
 			data.ApplyInfoOverlay(info);
 			data.RemoveOverlappingTraceGuideSingleNotes();
+			CloseSlides(data, warnings);
 			data.MusicId = musicId;
 			return data;
+		}
+
+		/// <summary>Puts these notes in place of the chart's (numbered after all it has). Of equal single notes on one place one stays, as in SUS.</summary>
+		private static void TakeNotes(MusicScoreMakerData data, List<MusicScoreNoteBase> notes)
+		{
+			int shift = data.GetNewId();
+			var singles = new HashSet<(long, int, int, NBT)>();
+			notes = notes.Where(n => !n.IsSingle || singles.Add((n.ticks, n.laneStart, n.laneEnd, n.noteBaseType))).ToList();
+			foreach (MusicScoreNoteBase n in notes)
+			{
+				n.id += shift;
+				if (n.previousConnectionId != -1) n.previousConnectionId += shift;
+				if (n.nextConnectionId != -1) n.nextConnectionId += shift;
+			}
+			data.ClearNoteList();
+			data.AddNoteRange(notes);
+			data.InitializeIdCount();
+			data.RemoveOverlappingTraceGuideSingleNotes();
+			data.UpdateConnectionNotes();
+			data.GetMaxTicks();
 		}
 
 		/// <summary>

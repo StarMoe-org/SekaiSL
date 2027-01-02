@@ -71,6 +71,37 @@ namespace Sekai.SUS
 
 		private int longNo;
 
+		/// <summary>
+		/// SekaiSL, for imported charts: slides (or guides) that meet at the same position and left lane stay separate notes. The
+		/// game keeps one note per place, so the end of the first slide was lost there. Off for the game's own charts.
+		/// </summary>
+		public bool KeepMeetingSlides;
+
+		/// <summary>The place in a position's table for a slide's note: the lane, or a free number beyond the 12 lanes when another slide's note is there.</summary>
+		private int PlaceFor(global::System.Collections.Generic.Dictionary<int, global::Sekai.SUS.NoteInfo> places, int lane, int longNo)
+		{
+			int place = lane;
+			if (KeepMeetingSlides && longNo != -1)
+			{
+				while (places.TryGetValue(place, out NoteInfo there) && there.LongNo != -1 && there.LongNo != longNo) place += 12;
+			}
+			return place;
+		}
+
+		/// <summary>What the lines before the slides said about a place (trace, hidden trace, flick), which counts for every slide there.</summary>
+		private static global::Sekai.Live.NoteCategory WithoutSlide(global::Sekai.Live.NoteCategory category)
+		{
+			switch (category)
+			{
+			case global::Sekai.Live.NoteCategory.FrictionLong: return global::Sekai.Live.NoteCategory.Friction;
+			case global::Sekai.Live.NoteCategory.FrictionHideLong: return global::Sekai.Live.NoteCategory.FrictionHide;
+			case global::Sekai.Live.NoteCategory.Long:
+			case global::Sekai.Live.NoteCategory.Connection:
+			case global::Sekai.Live.NoteCategory.Hidden: return global::Sekai.Live.NoteCategory.Normal;
+			default: return category;
+			}
+		}
+
 		public static void InvalidateLiveSettingCache()
 		{
 			_cachedLiveSettingData = null;
@@ -1988,7 +2019,17 @@ namespace Sekai.SUS
 			}
 			bool flag = noteInfoDict[(float)bar + barProgress].ContainsKey(lane);
 			global::System.Collections.Generic.Dictionary<int, global::Sekai.SUS.NoteInfo> dictionary = noteInfoDict[(float)bar + barProgress];
-			if (flag)
+			int place = PlaceFor(dictionary, lane, longNo);
+			if (place != lane)
+			{
+				if (!dictionary.ContainsKey(place))
+				{
+					NoteInfo first = dictionary[lane];
+					dictionary.Add(place, new NoteInfo(bar, barProgress, lane, width, WithoutSlide(first.Category), first.Type, first.Direction, first.LineType, speedRatio, longNo));
+				}
+				dictionary[place].Update(category, type, direction, lineType, speedRatio, longNo);
+			}
+			else if (flag)
 			{
 				dictionary[lane].Update(category, type, direction, lineType, speedRatio, longNo);
 			}
@@ -2027,6 +2068,12 @@ namespace Sekai.SUS
 				if (!guideInfoDict.ContainsKey((float)bar + barProgress))
 				{
 					guideInfoDict.Add((float)bar + barProgress, new global::System.Collections.Generic.Dictionary<int, global::Sekai.SUS.NoteInfo>());
+				}
+				int place = PlaceFor(guideInfoDict[(float)bar + barProgress], lane, longNo);
+				if (place != lane)
+				{
+					guideInfoDict[(float)bar + barProgress][place] = new NoteInfo(bar, barProgress, lane, width, category, type2, direction2, lineType2, speedRatio, longNo);
+					return;
 				}
 				if (!guideInfoDict[(float)bar + barProgress].ContainsKey(lane))
 				{

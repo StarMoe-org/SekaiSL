@@ -99,10 +99,6 @@ namespace Sekai.SLPlayer
 			launcher = new ReSekaiLauncher(new ReSekaiLauncher.Host
 			{
 				Page = "歌曲",
-				MasterUrl = () => EnvironmentConfig.MasterDataBaseUrl,
-				SetMasterUrl = url => EnvironmentConfig.MasterDataBaseUrl = url,
-				SourceNames = EnvironmentConfig.MasterDataSourceNames,
-				SourceUrls = EnvironmentConfig.MasterDataSourceUrls,
 				Sync = force => SyncAsync(force, true).Forget(),
 				CacheCleaned = () => CP.SingletonMonoBehaviour<AssetBundleManager>.Instance.ClearCache(),
 				RemoteCan = "选歌、开始演奏或自动演奏、按键演奏、管理和编辑自制谱面、修改演奏设置、查看成绩、截图",

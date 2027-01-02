@@ -768,7 +768,11 @@ namespace Sekai
 			global::CP.UnityWebRequestClient client = new global::CP.UnityWebRequestClient();
 			client.Get($"{EnvironmentConfig.AssetBundleInfoUrlBase}version/{version}/{EnvironmentConfig.AssetHash}/os/{(global::ReSekai.ReSekaiSourcePlatform.Os)}" + string.Format("?t={0}", global::System.DateTime.Now.ToString("yyyyMMddHHmmss")), downloadRequestHeaders);
 			client.SendRequest();
-			yield return StartCoroutine(client.WaitForResponse(OnDownloadProgress));
+			yield return StartCoroutine(client.WaitForResponse((global::CP.UnityWebRequestClient c) =>
+			{
+				global::ReSekai.ReSekaiServer.Japan.State.List.Progress((long)c.DownloadedBytes, c.Progress > 0f ? (long)((double)c.DownloadedBytes / c.Progress) : 0L);
+				OnDownloadProgress(c);
+			}));
 			if (saveAssetBundleInfo)
 			{
 				if (client.ResultInfo.HttpStatus == global::CP.HttpResult.Status.Success)
@@ -811,7 +815,7 @@ namespace Sekai
 				// ReSekai: shared by all apps, which may be on other versions: keep the newest few.
 				string path = GetResourceListCachePath(version);
 				global::ReSekai.ReSekaiCache.WriteAllBytes(path, encrypted, replace: true);
-				global::ReSekai.ReSekaiCache.KeepNewest(global::System.IO.Path.GetDirectoryName(path), 3, path, pattern: "*.bin");
+				global::ReSekai.ReSekaiCache.KeepNewest(global::System.IO.Path.GetDirectoryName(path), global::ReSekai.ReSekaiCache.KeepVersions, path, pattern: "*.bin");
 			}
 			catch (global::System.IO.IOException exception)
 			{
@@ -1227,7 +1231,7 @@ namespace Sekai
 			bool any = false;
 			foreach (global::System.Collections.Generic.KeyValuePair<string, AssetBundleElement> b in before.bundles)
 			{
-				if (b.Value.cacheDirectoryName == null || !b.Value.cacheDirectoryName.StartsWith(global::ReSekai.ReSekaiCache.ServerPrefix, global::System.StringComparison.Ordinal) || serverAssetBundleInfo.bundles.ContainsKey(b.Key)) continue;
+				if (!global::ReSekai.ReSekaiPaths.IsOther(b.Value.cacheDirectoryName) || serverAssetBundleInfo.bundles.ContainsKey(b.Key)) continue;
 				serverAssetBundleInfo.bundles.Add(b.Key, b.Value);
 				any = true;
 			}
@@ -1246,8 +1250,9 @@ namespace Sekai
 		{
 			CreateAssetBundleCacheDirectory(serverAssetBundleInfo.bundles[bundleName].cacheDirectoryName);
 			RefreshSignedCookie();
-			cookie = global::ReSekai.ReSekaiSource.Mirror ? null : downloadRequestHeaders["Cookie"];
-			return CreateDownloadUrl(bundleName, isRetry: false);
+			string url = CreateDownloadUrl(bundleName, isRetry: false);
+			cookie = global::ReSekai.ReSekaiSource.IsSigned(url) ? downloadRequestHeaders["Cookie"] : null;
+			return url;
 		}
 
 		public long GetClientBundleFileSize(string bundleName)
@@ -1729,7 +1734,7 @@ namespace Sekai
 				// ReSekai: written under a temporary name, the shared folder may get the same file from another app meanwhile.
 				string downloadTemp = global::ReSekai.ReSekaiCache.TempFor(serverInfoAssetBundleName);
 				AssetBundleDownloadHandler donwloadHandler = new AssetBundleDownloadHandler(fileSize: (int)serverAssetBundleInfo.bundles[bundleName].fileSize, path: downloadTemp, buffer: downloadTempBuffer);
-				www.Get(url, donwloadHandler, downloadRequestHeaders);
+				www.Get(url, donwloadHandler, global::ReSekai.ReSekaiSource.IsSigned(url) ? downloadRequestHeaders : null);   // the signature stays with Japan's own servers
 				www.SendRequest();
 				yield return StartCoroutine(www.WaitForResponseForAssetBundle(OnDownloadProgress));
 				if (www.ResultInfo.HttpStatus == global::CP.HttpResult.Status.Success)
@@ -2111,7 +2116,7 @@ namespace Sekai
 				onDemandFetches[name] = webFetch;
 				return webFetch.Task;
 			}
-			string cookie = global::ReSekai.ReSekaiSource.Mirror ? null : global::CP.SingletonMonoBehaviour<global::Sekai.UserAccountManager>.Instance.SignedCookieSignature;
+			string cookie = global::ReSekai.ReSekaiSource.IsSigned(url) ? global::CP.SingletonMonoBehaviour<global::Sekai.UserAccountManager>.Instance.SignedCookieSignature : null;
 			global::System.Net.Http.HttpClient http = OnDemandHttp;
 			global::System.Threading.CancellationTokenSource skip = new global::System.Threading.CancellationTokenSource();
 			OnDemandFetch fetch = new OnDemandFetch
@@ -2362,7 +2367,7 @@ namespace Sekai
 			{
 				if (!string.IsNullOrEmpty(directoryName))
 				{
-					string path = $"{cacheStoragePath}/{directoryName}";
+					string path = global::ReSekai.ReSekaiPaths.BundleFolder(directoryName);
 					if (!global::System.IO.Directory.Exists(path))
 					{
 						global::CP.FileUtility.CreateDirectory(path);
